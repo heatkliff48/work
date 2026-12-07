@@ -586,9 +586,6 @@ function CakeFillUp() {
         ]);
       }
 
-      dispatch(getWarehouseAluminum1());
-      dispatch(getRawMaterialsWarehouse());
-
       setAlu1Qty('');
       setAlu2Qty('');
       alert(t('writeOffSuccess'));

@@ -191,8 +191,8 @@ const RawMaterialsConsumptionModal = React.memo(
         { label: 'Gypsum', key: 'gypsum_dry' },
         { label: 'Return slurry (dry)', key: 'return_dry' },
         { label: 'Gypsum stone', key: 'gypsum_stone' },
-        { label: 'Aluminum 1', key: 'aluminum_paste', noWriteOff: true },
-        { label: 'Aluminum 2', key: 'aluminum_paste_2', noWriteOff: true },
+        { label: 'Aluminum 1', key: 'aluminum_paste' },
+        { label: 'Aluminum 2', key: 'aluminum_paste_2' },
         {
           label: 'Aluminum suspension, kg',
           key: 'aluminum_suspension',

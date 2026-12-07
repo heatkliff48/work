@@ -1,11 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useDispatch, useSelector } from 'react-redux';
 import axios from 'axios';
+import Select from 'react-select';
 import Modal from 'react-bootstrap/Modal';
 import Button from 'react-bootstrap/Button';
 import Table from '#components/Table/Table';
 import { useRecipeContext } from '#components/contexts/RecipeContext.js';
 import { getLotesList } from '#components/redux/actions/lotesListAction.js';
+import { getRawMaterialsWarehouse } from '#components/redux/actions/warehouseAction.js';
+import { getWarehouseAluminum1 } from '#components/redux/actions/warehouseRawMaterialsAction.js';
 import { getApiUrl } from '#utils/getApiUrl.js';
 
 const round2 = (value) =>
@@ -32,7 +36,9 @@ const parseNumeric = (val) => {
 
 function AluminumComparison() {
   const dispatch = useDispatch();
+  const { t } = useTranslation('casting');
   const lotesListBatches = useSelector((state) => state.lotesListBatches);
+  const warehouseAluminum1 = useSelector((state) => state.warehouseAluminum1);
   const { list_of_recipes = [] } = useRecipeContext();
 
   const [consumptions, setConsumptions] = useState([]);
@@ -44,6 +50,18 @@ function AluminumComparison() {
   const [dateTo, setDateTo] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [selectedBatch, setSelectedBatch] = useState(null);
+
+  const [recordModalOpen, setRecordModalOpen] = useState(false);
+  const [recordBatch, setRecordBatch] = useState(null);
+  const [alu1Type, setAlu1Type] = useState(null);
+  const [alu1Qty, setAlu1Qty] = useState('');
+  const [alu2Type, setAlu2Type] = useState(null);
+  const [alu2Qty, setAlu2Qty] = useState('');
+  const [isRecordingAlu, setIsRecordingAlu] = useState(false);
+
+  const [writeOffModalOpen, setWriteOffModalOpen] = useState(false);
+  const [writeOffQtyByType, setWriteOffQtyByType] = useState({});
+  const [isWritingOffWarehouse, setIsWritingOffWarehouse] = useState(false);
 
   const fetchConsumptions = useCallback(async () => {
     setLoading(true);
@@ -64,12 +82,156 @@ function AluminumComparison() {
 
   useEffect(() => {
     dispatch(getLotesList());
+    dispatch(getWarehouseAluminum1());
     fetchConsumptions();
   }, [dispatch, fetchConsumptions]);
 
   const handleRefresh = () => {
     dispatch(getLotesList());
+    dispatch(getWarehouseAluminum1());
     fetchConsumptions();
+  };
+
+  const aluminumOptions = useMemo(() => {
+    if (!Array.isArray(warehouseAluminum1)) return [];
+    const types = [
+      ...new Set(warehouseAluminum1.map((item) => item?.type).filter(Boolean)),
+    ];
+    return types.map((type) => ({ value: type, label: type }));
+  }, [warehouseAluminum1]);
+
+  const batchOptions = useMemo(() => {
+    const ids = new Set();
+    (Array.isArray(lotesListBatches) ? lotesListBatches : []).forEach((row) => {
+      const id = Number(row?.batch_id);
+      if (Number.isFinite(id)) ids.add(id);
+    });
+    consumptions.forEach((item) => {
+      const id = Number(item?.batch_id);
+      if (Number.isFinite(id)) ids.add(id);
+    });
+    return [...ids]
+      .sort((a, b) => b - a)
+      .map((id) => ({ value: id, label: String(id) }));
+  }, [lotesListBatches, consumptions]);
+
+  const recordBatchEntries = useMemo(() => {
+    if (!recordBatch) return [];
+    return consumptions.filter(
+      (item) => Number(item?.batch_id) === Number(recordBatch.value),
+    );
+  }, [consumptions, recordBatch]);
+
+  const recordBatchTotal = useMemo(
+    () =>
+      recordBatchEntries.reduce(
+        (sum, item) => sum + (Number(item.quantity) || 0),
+        0,
+      ),
+    [recordBatchEntries],
+  );
+
+  const openRecordModal = () => {
+    setRecordBatch(null);
+    setAlu1Type(null);
+    setAlu2Type(null);
+    setAlu1Qty('');
+    setAlu2Qty('');
+    setRecordModalOpen(true);
+    dispatch(getWarehouseAluminum1());
+  };
+
+  const handleRecordBatchChange = (option) => {
+    setRecordBatch(option);
+    setAlu1Qty('');
+    setAlu2Qty('');
+
+    if (!option) {
+      setAlu1Type(null);
+      setAlu2Type(null);
+      return;
+    }
+
+    const rows = (Array.isArray(lotesListBatches) ? lotesListBatches : []).filter(
+      (row) => Number(row?.batch_id) === Number(option.value),
+    );
+    const withType =
+      [...rows].reverse().find((row) => row.aluminum_type || row.aluminum_2_type) ||
+      null;
+
+    setAlu1Type(
+      withType?.aluminum_type
+        ? { value: withType.aluminum_type, label: withType.aluminum_type }
+        : null,
+    );
+    setAlu2Type(
+      withType?.aluminum_2_type
+        ? { value: withType.aluminum_2_type, label: withType.aluminum_2_type }
+        : null,
+    );
+  };
+
+  const handleRecordAluminum = async () => {
+    if (!recordBatch?.value) {
+      alert(t('selectBatchAlert'));
+      return;
+    }
+
+    const q1 = Number(alu1Qty) || 0;
+    const q2 = Number(alu2Qty) || 0;
+
+    if (q1 <= 0 && q2 <= 0) {
+      alert(t('enterQuantityAlert'));
+      return;
+    }
+
+    if (q1 > 0 && !alu1Type?.value) {
+      alert(t('selectAluTypeAlert'));
+      return;
+    }
+
+    if (q2 > 0 && !alu2Type?.value) {
+      alert(t('selectAluTypeAlert'));
+      return;
+    }
+
+    const items = [];
+    if (q1 > 0 && alu1Type?.value) {
+      items.push({ type: alu1Type.value, quantity: q1 });
+    }
+    if (q2 > 0 && alu2Type?.value) {
+      items.push({ type: alu2Type.value, quantity: q2 });
+    }
+
+    setIsRecordingAlu(true);
+    try {
+      const res = await axios.post(
+        `${getApiUrl()}/rawMaterialsWarehouse/batch_aluminum_consumption`,
+        {
+          batch_id: recordBatch.value,
+          items,
+        },
+        { withCredentials: true },
+      );
+
+      if (Array.isArray(res.data?.newConsumptions)) {
+        setConsumptions((prev) => [...prev, ...res.data.newConsumptions]);
+      }
+
+      setAlu1Qty('');
+      setAlu2Qty('');
+      alert(t('writeOffSuccess'));
+    } catch (err) {
+      console.error('Failed to record aluminum suspension:', err);
+      alert(err.response?.data?.message || t('alerts.writeOffFailed'));
+    } finally {
+      setIsRecordingAlu(false);
+    }
+  };
+
+  const selectStyles = {
+    control: (base) => ({ ...base, minHeight: '32px' }),
+    menuPortal: (base) => ({ ...base, zIndex: 9999 }),
   };
 
   const recipesByArticle = useMemo(() => {
@@ -299,6 +461,92 @@ function AluminumComparison() {
       totalDiffPercent,
     };
   }, [filteredRows]);
+
+  const aluminumTypeDiffs = useMemo(() => {
+    const recipeByType = {};
+    const actualByType = {};
+
+    comparisonRows.forEach((row) => {
+      Object.entries(row.recipe_by_type || {}).forEach(([type, qty]) => {
+        recipeByType[type] = round2((recipeByType[type] || 0) + Number(qty || 0));
+      });
+      Object.entries(row.actual_by_type || {}).forEach(([type, qty]) => {
+        actualByType[type] = round2((actualByType[type] || 0) + Number(qty || 0));
+      });
+    });
+
+    return [...new Set([...Object.keys(recipeByType), ...Object.keys(actualByType)])]
+      .map((type) => ({
+        type,
+        diff: round2(
+          Math.abs((actualByType[type] || 0) - (recipeByType[type] || 0)),
+        ),
+      }))
+      .sort((a, b) => a.type.localeCompare(b.type));
+  }, [comparisonRows]);
+
+  const openWriteOffModal = () => {
+    const initialQty = {};
+    aluminumTypeDiffs.forEach((row) => {
+      initialQty[row.type] = '';
+    });
+    setWriteOffQtyByType(initialQty);
+    setWriteOffModalOpen(true);
+  };
+
+  const handleWriteOffDifference = async () => {
+    const materials = aluminumTypeDiffs
+      .map((row) => {
+        const quantity = parseNumeric(writeOffQtyByType[row.type]);
+        if (quantity === null || quantity <= 0) return null;
+        return {
+          type: `Aluminum|${row.type}`,
+          quantity: round2(quantity),
+        };
+      })
+      .filter(Boolean);
+
+    if (materials.length === 0) {
+      alert(t('alerts.nothingToWriteOff'));
+      return;
+    }
+
+    setIsWritingOffWarehouse(true);
+    try {
+      await axios.post(
+        `${getApiUrl()}/rawMaterialsWarehouse/raw_mat_con/update`,
+        { materials },
+        { withCredentials: true },
+      );
+
+      dispatch(getWarehouseAluminum1());
+      dispatch(getRawMaterialsWarehouse());
+      setWriteOffModalOpen(false);
+      alert(t('writeOffWarehouseSuccess'));
+    } catch (err) {
+      console.error('Failed to write off aluminum difference:', err);
+      const message = err.response?.data?.message || t('alerts.writeOffFailed');
+      const shortageDetails = Array.isArray(err.response?.data?.shortageDetails)
+        ? err.response.data.shortageDetails
+        : [];
+
+      if (shortageDetails.length === 0) {
+        alert(message);
+        return;
+      }
+
+      const details = shortageDetails
+        .map((item) => {
+          const material = String(item.material || item.subtype || '')
+            .replace(/^Aluminum\|/, '');
+          return `${material}: required ${item.required}, available ${item.available}, shortage ${item.shortage}`;
+        })
+        .join('\n');
+      alert(`${message}\n\n${details}`);
+    } finally {
+      setIsWritingOffWarehouse(false);
+    }
+  };
 
   const columns = useMemo(
     () => [
@@ -578,17 +826,364 @@ function AluminumComparison() {
                 </Button>
               )}
             </div>
-            <Button
-              size="sm"
-              variant="primary"
-              onClick={handleRefresh}
-              disabled={loading}
-            >
-              {loading ? 'Loading...' : 'Refresh'}
-            </Button>
+            <div style={{ display: 'flex', gap: '8px' }}>
+              <Button size="sm" variant="success" onClick={openRecordModal}>
+                {t('aluminumSuspensionTitle')}
+              </Button>
+              <Button size="sm" variant="warning" onClick={openWriteOffModal}>
+                {t('writeOffDifferenceButton')}
+              </Button>
+              <Button
+                size="sm"
+                variant="primary"
+                onClick={handleRefresh}
+                disabled={loading}
+              >
+                {loading ? 'Loading...' : 'Refresh'}
+              </Button>
+            </div>
           </div>
         )}
       />
+
+      <Modal
+        show={writeOffModalOpen}
+        onHide={() => {
+          if (!isWritingOffWarehouse) setWriteOffModalOpen(false);
+        }}
+        size="lg"
+        centered
+      >
+        <Modal.Header closeButton>
+          <Modal.Title>{t('writeOffDifferenceTitle')}</Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          {aluminumTypeDiffs.length === 0 ? (
+            <p style={{ color: '#64748b', marginBottom: 0 }}>
+              {t('noAluminumDifference')}
+            </p>
+          ) : (
+            <div className="table-responsive">
+              <table className="table table-sm table-bordered align-middle mb-0">
+                <thead>
+                  <tr>
+                    <th>{t('aluminumTypeColumn')}</th>
+                    <th>{t('absDiffColumn')}</th>
+                    <th style={{ width: '180px' }}>{t('writeOffQtyColumn')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {aluminumTypeDiffs.map((row) => (
+                    <tr key={row.type}>
+                      <td>{row.type}</td>
+                      <td>{formatKg(row.diff)}</td>
+                      <td>
+                        <input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          className="form-control form-control-sm"
+                          placeholder="0.00"
+                          value={writeOffQtyByType[row.type] ?? ''}
+                          onChange={(e) =>
+                            setWriteOffQtyByType((prev) => ({
+                              ...prev,
+                              [row.type]: e.target.value,
+                            }))
+                          }
+                        />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Modal.Body>
+        <Modal.Footer>
+          <Button
+            variant="secondary"
+            onClick={() => setWriteOffModalOpen(false)}
+            disabled={isWritingOffWarehouse}
+          >
+            {t('modal.cancel')}
+          </Button>
+          <Button
+            variant="warning"
+            onClick={handleWriteOffDifference}
+            disabled={isWritingOffWarehouse || aluminumTypeDiffs.length === 0}
+          >
+            {isWritingOffWarehouse ? t('modal.saving') : t('writeOffButton')}
+          </Button>
+        </Modal.Footer>
+      </Modal>
+
+      <Modal
+        show={recordModalOpen}
+        onHide={() => setRecordModalOpen(false)}
+        centered
+      >
+        <Modal.Header closeButton>
+          <Modal.Title>{t('aluminumSuspensionTitle')}</Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          <div
+            style={{
+              padding: 16,
+              borderRadius: 14,
+              backgroundColor: '#e9ecef',
+            }}
+          >
+            <div
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 8,
+                padding: '8px 14px',
+                marginBottom: 10,
+                borderRadius: 8,
+                backgroundColor: '#495057',
+                color: '#fff',
+                fontWeight: 600,
+                boxShadow: '0 2px 5px rgba(0,0,0,0.16)',
+              }}
+            >
+              <span>{t('aluminumSuspensionTitle')}</span>
+            </div>
+
+            <div
+              style={{
+                width: '100%',
+                border: '1px solid #ced4da',
+                borderRadius: '10px',
+                padding: '12px 14px',
+                backgroundColor: '#fff',
+              }}
+            >
+              <div style={{ marginBottom: 10 }}>
+                <label
+                  style={{
+                    fontSize: '0.8rem',
+                    fontWeight: 600,
+                    color: '#6c757d',
+                    marginBottom: 2,
+                    display: 'block',
+                  }}
+                >
+                  {t('batchId')}
+                </label>
+                <Select
+                  placeholder={t('batchId')}
+                  options={batchOptions}
+                  value={recordBatch}
+                  onChange={handleRecordBatchChange}
+                  isClearable
+                  styles={selectStyles}
+                  menuPortalTarget={document.body}
+                />
+              </div>
+
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: '1.2fr 1fr',
+                  gap: 10,
+                  marginBottom: 8,
+                }}
+              >
+                <div>
+                  <label
+                    style={{
+                      fontSize: '0.8rem',
+                      fontWeight: 600,
+                      color: '#6c757d',
+                      marginBottom: 2,
+                      display: 'block',
+                    }}
+                  >
+                    {t('aluminum1')}
+                  </label>
+                  <Select
+                    placeholder={t('modal.selectType')}
+                    options={aluminumOptions}
+                    value={alu1Type}
+                    onChange={setAlu1Type}
+                    isClearable
+                    styles={selectStyles}
+                    menuPortalTarget={document.body}
+                  />
+                </div>
+                <div>
+                  <label
+                    style={{
+                      fontSize: '0.8rem',
+                      fontWeight: 600,
+                      color: '#6c757d',
+                      marginBottom: 2,
+                      display: 'block',
+                    }}
+                  >
+                    {t('qtyKg')}
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    className="form-control form-control-sm"
+                    placeholder="0.00"
+                    value={alu1Qty}
+                    onChange={(e) => setAlu1Qty(e.target.value)}
+                    style={{ height: '38px' }}
+                  />
+                </div>
+              </div>
+
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: '1.2fr 1fr',
+                  gap: 10,
+                  marginBottom: 10,
+                }}
+              >
+                <div>
+                  <label
+                    style={{
+                      fontSize: '0.8rem',
+                      fontWeight: 600,
+                      color: '#6c757d',
+                      marginBottom: 2,
+                      display: 'block',
+                    }}
+                  >
+                    {t('aluminum2')}
+                  </label>
+                  <Select
+                    placeholder={t('modal.selectType')}
+                    options={aluminumOptions}
+                    value={alu2Type}
+                    onChange={setAlu2Type}
+                    isClearable
+                    styles={selectStyles}
+                    menuPortalTarget={document.body}
+                  />
+                </div>
+                <div>
+                  <label
+                    style={{
+                      fontSize: '0.8rem',
+                      fontWeight: 600,
+                      color: '#6c757d',
+                      marginBottom: 2,
+                      display: 'block',
+                    }}
+                  >
+                    {t('qtyKg')}
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    className="form-control form-control-sm"
+                    placeholder="0.00"
+                    value={alu2Qty}
+                    onChange={(e) => setAlu2Qty(e.target.value)}
+                    style={{ height: '38px' }}
+                  />
+                </div>
+              </div>
+
+              <Button
+                variant="success"
+                size="sm"
+                className="w-100"
+                style={{ fontWeight: 600 }}
+                onClick={handleRecordAluminum}
+                disabled={isRecordingAlu}
+              >
+                {isRecordingAlu ? t('modal.saving') : t('writeOffButton')}
+              </Button>
+            </div>
+
+            <div style={{ marginTop: 10 }}>
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  marginBottom: 4,
+                }}
+              >
+                <span
+                  style={{
+                    fontSize: '0.85rem',
+                    fontWeight: 600,
+                    color: '#495057',
+                  }}
+                >
+                  {t('batchWrittenOffTotal')}
+                </span>
+                <span
+                  style={{
+                    fontSize: '0.95rem',
+                    fontWeight: 700,
+                    color: '#28a745',
+                  }}
+                >
+                  {recordBatchTotal.toFixed(2)} {t('kg')}
+                </span>
+              </div>
+
+              <div
+                style={{
+                  maxHeight: 80,
+                  overflowY: 'auto',
+                  fontSize: '0.8rem',
+                  backgroundColor: '#fff',
+                  border: '1px solid #ced4da',
+                  borderRadius: 8,
+                  padding: '6px 10px',
+                }}
+              >
+                {recordBatchEntries.length === 0 ? (
+                  <div
+                    style={{
+                      color: '#6c757d',
+                      fontStyle: 'italic',
+                      padding: '2px 0',
+                    }}
+                  >
+                    {t('noAluminumWrittenOffYet')}
+                  </div>
+                ) : (
+                  recordBatchEntries.map((item, idx) => (
+                    <div
+                      key={item.id || idx}
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        padding: '3px 0',
+                        borderBottom:
+                          idx < recordBatchEntries.length - 1
+                            ? '1px dashed #dee2e6'
+                            : 'none',
+                      }}
+                    >
+                      <span>
+                        <strong>{item.aluminum_type}</strong>
+                        {item.date ? ` (${item.date})` : ''}
+                      </span>
+                      <span style={{ fontWeight: 600 }}>
+                        {Number(item.quantity).toFixed(2)} {t('kg')}
+                      </span>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+        </Modal.Body>
+      </Modal>
 
       <Modal
         show={Boolean(selectedBatch)}
