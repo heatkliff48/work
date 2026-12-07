@@ -72,6 +72,7 @@ import {
   blockGetsOrderDelivery,
   calcBlockPriceWithDelivery,
   getDeliveryPricePerM2,
+  getFixedDeliveryTotal,
 } from './blockDeliveryPrice.js';
 import showMessage from '#components/Utils/showMessage.js';
 
@@ -108,8 +109,16 @@ const OrderCart = React.memo(() => {
 
   const { roles, checkUserAccess, userAccess, setUserAccess } = useUsersContext();
   const { productVersions } = useProductsContext();
-  const { latestDryMix, latestAnchors, latestTools, latestRelatedMaterials } =
-    useProductsTypeJournalContext();
+  const {
+    latestDryMix,
+    latestAnchors,
+    latestTools,
+    latestRelatedMaterials,
+    dryMixesJournal,
+    anchor,
+    tool,
+    relatedMaterialsJournal,
+  } = useProductsTypeJournalContext();
   const {
     warehouse_data,
     dry_mixes_warehouse_data,
@@ -168,6 +177,11 @@ const OrderCart = React.memo(() => {
     canRead: true,
     canWrite: false,
   });
+  const [deleteOrderBeforeShippedAccess, setDeleteOrderBeforeShippedAccess] =
+    useState({
+      canRead: false,
+      canWrite: false,
+    });
   const [vatValue, setVatValue] = useState({
     vat_euro_origin: 0,
     vat_procent: orderCartData?.region == 'peninsular_spain' ? 21 : 0,
@@ -359,7 +373,7 @@ const OrderCart = React.memo(() => {
   };
 
   const addProductArticleToOrderList = useCallback(
-    (productsOfOrders, productsTable, arrayName) => {
+    (productsOfOrders, productsTable, arrayName, fullCatalog = []) => {
       if (!productsOfOrders || !productsTable || !arrayName || !orderCartData?.id)
         return [];
 
@@ -372,7 +386,23 @@ const OrderCart = React.memo(() => {
           //   (el) => el.client_id == orderCartData.owner.id
           // );
 
-          const product = productsTable.find((p) => p.id === orderProduct?.[id]);
+          const product =
+            productsTable?.find((p) => p.id == orderProduct?.[id]) ||
+            fullCatalog?.find((p) => p.id == orderProduct?.[id]) ||
+            productsTable?.find(
+              (p) =>
+                (orderProduct?.product_article &&
+                  p.article === orderProduct?.product_article) ||
+                (orderProduct?.dry_mixed_article &&
+                  p.article === orderProduct?.dry_mixed_article),
+            ) ||
+            fullCatalog?.find(
+              (p) =>
+                (orderProduct?.product_article &&
+                  p.article === orderProduct?.product_article) ||
+                (orderProduct?.dry_mixed_article &&
+                  p.article === orderProduct?.dry_mixed_article),
+            );
 
           return product
             ? {
@@ -385,10 +415,21 @@ const OrderCart = React.memo(() => {
                       ? `${product?.name}`
                       : arrayName == 'anchors'
                         ? `${product?.name} Sacos de ${product?.pallet_weight}kg`
-                        : `${product?.name} BAUBLOCK Sacos de ${product?.pallet_weight}kg`,
+                        : product?.description ||
+                          `${product?.name} BAUBLOCK Sacos de ${product?.pallet_weight}kg`,
                 ...orderProduct,
               }
-            : { ...orderProduct, product_article: 'Unknown' };
+            : {
+                ...orderProduct,
+                product_article:
+                  orderProduct?.product_article ||
+                  orderProduct?.dry_mixed_article ||
+                  'Unknown',
+                description:
+                  orderProduct?.description ||
+                  orderProduct?.name ||
+                  '-',
+              };
         });
 
       return updatedOrderProducts;
@@ -401,7 +442,7 @@ const OrderCart = React.memo(() => {
     return addProductArticleToOrderList(
       productsOfOrders,
       productVersions,
-      'products'
+      'products',
     );
   }, [productsOfOrders, productVersions, addProductArticleToOrderList]);
 
@@ -413,6 +454,7 @@ const OrderCart = React.memo(() => {
           blockGetsOrderDelivery(product, clientProductPrices, orderClientId),
         ),
         orderCartData?.delivery_m2,
+        updatedProductListOrder,
       ),
     [
       updatedProductListOrder,
@@ -428,7 +470,6 @@ const OrderCart = React.memo(() => {
     return (updatedProductListOrder || []).map((product) => {
       const quantity_m2 = Number(product?.quantity_m2 || 0);
       const quantity_real = Number(product?.quantity_real || 0);
-      const discount = Number(product?.discount || 0);
 
       const getsOrderDelivery = blockGetsOrderDelivery(
         product,
@@ -436,7 +477,7 @@ const OrderCart = React.memo(() => {
         orderClientId,
       );
       const delivery_m2_share = getsOrderDelivery
-        ? (deliveryPricePerM2 * quantity_real * (100 - discount)) / 100
+        ? deliveryPricePerM2 * quantity_real
         : 0;
 
       const { price_m2_with_markups, price_m2_with_delivery, final_price } =
@@ -444,7 +485,8 @@ const OrderCart = React.memo(() => {
           product,
           getsOrderDelivery ? deliveryPricePerM2 : 0,
           orderCartData?.agent_commission,
-          confirmingSurcharge
+          confirmingSurcharge,
+          orderCartData?.delivery_m2,
         );
 
       // Liberar debits this line by area, so quantity_liberated can hold
@@ -463,9 +505,7 @@ const OrderCart = React.memo(() => {
         price_m2_with_delivery,
         final_price,
         delivery_m2_share: Number(delivery_m2_share.toFixed(2)),
-        final_price_with_delivery: Number(
-          (final_price + delivery_m2_share).toFixed(2),
-        ),
+        final_price_with_delivery: Number(final_price.toFixed(2)),
       };
     });
   }, [
@@ -491,8 +531,14 @@ const OrderCart = React.memo(() => {
       dryMixedProductsOfOrders,
       latestDryMix,
       'dryMixes',
+      dryMixesJournal,
     );
-  }, [dryMixedProductsOfOrders, latestDryMix, addProductArticleToOrderList]);
+  }, [
+    dryMixedProductsOfOrders,
+    latestDryMix,
+    dryMixesJournal,
+    addProductArticleToOrderList,
+  ]);
 
   // Обновляем состояние отдельно
   useEffect(() => {
@@ -509,8 +555,14 @@ const OrderCart = React.memo(() => {
       anchorProductsOfOrders,
       latestAnchors,
       'anchors',
+      anchor,
     );
-  }, [anchorProductsOfOrders, latestAnchors, addProductArticleToOrderList]);
+  }, [
+    anchorProductsOfOrders,
+    latestAnchors,
+    anchor,
+    addProductArticleToOrderList,
+  ]);
 
   useEffect(() => {
     if (updatedAnchorsListOrder.length > 0) {
@@ -522,8 +574,13 @@ const OrderCart = React.memo(() => {
   }, [updatedAnchorsListOrder]);
 
   const updatedToolsListOrder = useMemo(() => {
-    return addProductArticleToOrderList(toolProductsOfOrders, latestTools, 'tools');
-  }, [toolProductsOfOrders, latestTools, addProductArticleToOrderList]);
+    return addProductArticleToOrderList(
+      toolProductsOfOrders,
+      latestTools,
+      'tools',
+      tool,
+    );
+  }, [toolProductsOfOrders, latestTools, tool, addProductArticleToOrderList]);
 
   useEffect(() => {
     if (updatedToolsListOrder.length > 0) {
@@ -539,8 +596,14 @@ const OrderCart = React.memo(() => {
       relMatProductsOfOrders,
       latestRelatedMaterials,
       'related_materials',
+      relatedMaterialsJournal,
     );
-  }, [relMatProductsOfOrders, latestRelatedMaterials, addProductArticleToOrderList]);
+  }, [
+    relMatProductsOfOrders,
+    latestRelatedMaterials,
+    relatedMaterialsJournal,
+    addProductArticleToOrderList,
+  ]);
 
   useEffect(() => {
     if (updatedRelatedMaterialsListOrder.length > 0) {
@@ -566,14 +629,14 @@ const OrderCart = React.memo(() => {
         orderProductType(sel_prod.product_article) == 'N'
           ? productVersions.find((el) => el.id === sel_prod.product_id)
           : orderProductType(sel_prod.product_article) == 'M'
-          ? latestDryMix.find((el) => el.article === sel_prod.product_article)
-          : orderProductType(sel_prod.product_article) == 'P'
-          ? latestRelatedMaterials.find(
-              (el) => el.article === sel_prod.product_article
-            )
-          : orderProductType(sel_prod.product_article) == 'F'
-          ? latestAnchors.find((el) => el.article === sel_prod.product_article)
-          : latestTools.find((el) => el.article === sel_prod.product_article);
+            ? latestDryMix.find((el) => el.article === sel_prod.product_article)
+            : orderProductType(sel_prod.product_article) == 'P'
+              ? latestRelatedMaterials.find(
+                  (el) => el.article === sel_prod.product_article,
+                )
+              : orderProductType(sel_prod.product_article) == 'F'
+                ? latestAnchors.find((el) => el.article === sel_prod.product_article)
+                : latestTools.find((el) => el.article === sel_prod.product_article);
 
       setSelectedProduct(product);
       setProductOfOrder({ ...sel_prod, product_id: product?.id });
@@ -638,7 +701,7 @@ const OrderCart = React.memo(() => {
     // blocks
     updatedProductListOrder?.forEach((product) => {
       const loc = productVersions.find(
-        (el) => el.id === product.product_id
+        (el) => el.id === product.product_id,
       )?.placeOfProduction;
 
       const haveProductReserve = list_of_reserved_products.find(
@@ -1018,18 +1081,18 @@ const OrderCart = React.memo(() => {
   };
 
   const deliveryM2Func = async () => {
-    const delivery_m2 = Number(deliveryM2Draft || 0);
-    const savedDelivery = Number(orderCartData?.delivery_m2 || 0);
+    let delivery_m2 = Number(deliveryM2Draft || 0);
+    const minDelivery = getFixedDeliveryTotal(updatedProductListOrder);
     if (
       orderCartData?.delivery_m2_locked &&
-      Math.round(delivery_m2 * 100) < Math.round(savedDelivery * 100)
+      Math.round(delivery_m2 * 100) < Math.round(minDelivery * 100)
     ) {
-      setDeliveryM2Draft(savedDelivery);
+      delivery_m2 = minDelivery;
+      setDeliveryM2Draft(minDelivery);
       showMessage(
-        'Delivery cost cannot be lower than the current amount',
+        `Delivery cost cannot be lower than ${minDelivery}. Set to ${minDelivery}`,
         'warning',
       );
-      return;
     }
 
     dispatch(
@@ -1149,6 +1212,13 @@ const OrderCart = React.memo(() => {
       const deleteAccess = checkUserAccess(user, roles, 'Del_orders');
       setDeleteOrderAccess(deleteAccess);
 
+      const deleteBeforeShippedAccess = checkUserAccess(
+        user,
+        roles,
+        'orders_delete_before_shipped',
+      );
+      setDeleteOrderBeforeShippedAccess(deleteBeforeShippedAccess);
+
       if (!access?.canRead) {
         navigate('/');
       }
@@ -1179,7 +1249,7 @@ const OrderCart = React.memo(() => {
   };
 
   const confirmingSurchargeRate = getConfirmingSurchargeRate(
-    orderCartData?.payment_method
+    orderCartData?.payment_method,
   );
 
   // Галочка надбавки confirming сохраняется вместе со способом оплаты
@@ -1195,7 +1265,7 @@ const OrderCart = React.memo(() => {
         order_id: orderCartData?.id,
         payment_method,
         confirming_surcharge,
-      })
+      }),
     );
   };
 
@@ -1205,7 +1275,7 @@ const OrderCart = React.memo(() => {
     savePaymentMethod(
       selectedOption.value,
       Boolean(orderCartData?.confirming_surcharge) &&
-        getConfirmingSurchargeRate(selectedOption.value) > 0
+        getConfirmingSurchargeRate(selectedOption.value) > 0,
     );
   };
 
@@ -1214,7 +1284,7 @@ const OrderCart = React.memo(() => {
   };
 
   const [agentCommissionDraft, setAgentCommissionDraft] = useState(
-    orderCartData?.agent_commission ?? 0
+    orderCartData?.agent_commission ?? 0,
   );
 
   useEffect(() => {
@@ -1235,7 +1305,7 @@ const OrderCart = React.memo(() => {
       updateAgentCommission({
         order_id: orderCartData?.id,
         agent_commission,
-      })
+      }),
     );
 
     setOrderCartData((prev) => ({ ...prev, agent_commission }));
@@ -1455,18 +1525,41 @@ const OrderCart = React.memo(() => {
                 {cardStatusLabel}
               </span>
             )}
-            {deleteOrderAccess?.canWrite && orderCartData?.status < 3 && (
-              <button
-                type="button"
-                className="ord-btn ord-btn--danger-outline"
-                onClick={() => {
-                  dispatch(deleteOrder(orderCartData?.id));
-                  navigate('/orders');
-                }}
-              >
-                {t('card.deleteOrder')}
-              </button>
-            )}
+            {deleteOrderBeforeShippedAccess?.canWrite &&
+              Number(orderCartData?.status) < 9 && (
+                <button
+                  type="button"
+                  className="ord-btn ord-btn--danger-outline"
+                  onClick={() => {
+                    const confirmed = window.confirm(
+                      t('alerts.deleteOrderConfirm', {
+                        article: orderCartData?.article || '',
+                      }),
+                    );
+                    if (!confirmed) return;
+                    dispatch(deleteOrder(orderCartData?.id));
+                    localStorage.removeItem('orderCartData');
+                    navigate('/orders');
+                  }}
+                >
+                  {t('card.deleteOrder')}
+                </button>
+              )}
+            {!deleteOrderBeforeShippedAccess?.canWrite &&
+              deleteOrderAccess?.canWrite &&
+              orderCartData?.status < 3 && (
+                <button
+                  type="button"
+                  className="ord-btn ord-btn--danger-outline"
+                  onClick={() => {
+                    dispatch(deleteOrder(orderCartData?.id));
+                    localStorage.removeItem('orderCartData');
+                    navigate('/orders');
+                  }}
+                >
+                  {t('card.deleteOrder')}
+                </button>
+              )}
             {orderCartData.main_order == null && orderCartData?.status == 4 && (
               <button
                 type="button"
@@ -1592,9 +1685,7 @@ const OrderCart = React.memo(() => {
                       !checkUserAccess(user, roles, 'orders_description_edit')
                         ?.canWrite
                     }
-                    onChange={(e) =>
-                      setNewAdditionalContactInfo(e.target.value)
-                    }
+                    onChange={(e) => setNewAdditionalContactInfo(e.target.value)}
                   />
                   {checkUserAccess(user, roles, 'orders_description_edit')
                     ?.canWrite && (
@@ -1617,9 +1708,7 @@ const OrderCart = React.memo(() => {
             <div className="ord-status-card">
               <div className="ord-status-card__title">{t('card.orderStatus')}</div>
               {!aproveAccounting && (
-                <div className="ord-status-warn">
-                  {t('card.awaitingAccounting')}
-                </div>
+                <div className="ord-status-warn">{t('card.awaitingAccounting')}</div>
               )}
               <div className="ord-steps">
                 {(() => {
@@ -1924,14 +2013,10 @@ const OrderCart = React.memo(() => {
           </div>
 
           <div className="ord-summary-block">
-            <div className="ord-summary-card__title">
-              {t('card.orderSummary')}
-            </div>
+            <div className="ord-summary-card__title">{t('card.orderSummary')}</div>
             <div className="ord-summary-rows">
               <div className="ord-summary-row">
-                <span className="ord-summary-row__label">
-                  {t('card.vatOrigin')}
-                </span>
+                <span className="ord-summary-row__label">{t('card.vatOrigin')}</span>
                 <span className="ord-summary-row__value">
                   {vatValue.vat_euro_origin}
                 </span>
@@ -1964,9 +2049,7 @@ const OrderCart = React.memo(() => {
                 /> */}
               </div>
               <div className="ord-summary-row">
-                <span className="ord-summary-row__label">
-                  {t('card.vatEuro')}
-                </span>
+                <span className="ord-summary-row__label">{t('card.vatEuro')}</span>
                 <span className="ord-summary-row__value">{vatValue.vat_euro}</span>
               </div>
               <div className="ord-summary-row">
@@ -2025,7 +2108,7 @@ const OrderCart = React.memo(() => {
                     value={agentCommissionDraft}
                     onChange={(e) => {
                       setAgentCommissionDraft(
-                        e.target.value.replace(/[^\d.,]/g, '')
+                        e.target.value.replace(/[^\d.,]/g, ''),
                       );
                     }}
                     disabled={orderCartData?.status >= 5}

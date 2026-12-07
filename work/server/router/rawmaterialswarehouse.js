@@ -15,6 +15,7 @@ const {
   WarehousePlastic,
   WarehouseSandPowder,
   WarehouseReleaseOil,
+  BatchAluminumConsumption,
 } = require('../db/models/index.js');
 const { Sequelize } = require('sequelize');
 
@@ -63,6 +64,7 @@ const {
   DELETE_WAREHOUSE_RELEASE_OIL_SOCKET,
   UPDATE_WAREHOUSE_SAND_SLURRY_SOCKET,
   UPDATE_RAW_MATERIALS_WAREHOUSE_STATUS_SOCKET,
+  ADD_BATCH_ALUMINUM_CONSUMPTION_SOCKET,
 } = require('../src/constants/event.js');
 const { ErrorUtils } = require('../utils/Errors.js');
 const { Op } = require('sequelize');
@@ -82,6 +84,12 @@ const formatDate = (dateString) => {
 
   return `${day}.${month}.${year}`;
 };
+
+if (BatchAluminumConsumption && typeof BatchAluminumConsumption.sync === 'function') {
+  BatchAluminumConsumption.sync().catch((err) => {
+    console.error('Failed to sync BatchAluminumConsumption table:', err.message);
+  });
+}
 
 rawMaterialsWarehouseRouter.get('/', async (req, res) => {
   try {
@@ -867,6 +875,128 @@ rawMaterialsWarehouseRouter.post('/raw_mat_con/update', async (req, res) => {
     return res.status(status).json(response);
   }
 });
+
+rawMaterialsWarehouseRouter.get(
+  '/batch_aluminum_consumption',
+  async (req, res) => {
+    try {
+      const consumptions = await BatchAluminumConsumption.findAll({
+        order: [
+          ['batch_id', 'DESC'],
+          ['id', 'ASC'],
+        ],
+      });
+      return res.status(200).json(consumptions);
+    } catch (err) {
+      console.error('GET /batch_aluminum_consumption error:', err);
+      return res
+        .status(500)
+        .json({ error: 'FAILED_TO_FETCH_BATCH_ALUMINUM_CONSUMPTION' });
+    }
+  },
+);
+
+rawMaterialsWarehouseRouter.get(
+  '/batch_aluminum_consumption/:batch_id',
+  async (req, res) => {
+    try {
+      const { batch_id } = req.params;
+      const consumptions = await BatchAluminumConsumption.findAll({
+        where: { batch_id: Number(batch_id) },
+        order: [['id', 'ASC']],
+      });
+      return res.status(200).json(consumptions);
+    } catch (err) {
+      console.error('GET /batch_aluminum_consumption/:batch_id error:', err);
+      return res
+        .status(500)
+        .json({ error: 'FAILED_TO_FETCH_BATCH_ALUMINUM_CONSUMPTION' });
+    }
+  },
+);
+
+rawMaterialsWarehouseRouter.post(
+  '/batch_aluminum_consumption',
+  async (req, res) => {
+    const { batch_id, items } = req.body;
+
+    const round2 = (value) =>
+      Math.round((Number(value) + Number.EPSILON) * 100) / 100;
+
+    if (!batch_id) {
+      return res.status(400).json({
+        error: 'INVALID_BATCH_ID',
+        message: 'batch_id is required.',
+      });
+    }
+
+    if (!Array.isArray(items) || items.length === 0) {
+      return res.status(400).json({
+        error: 'INVALID_ITEMS',
+        message: 'items array is required.',
+      });
+    }
+
+    const normItems = items
+      .map((item) => ({
+        type: normalizeType(item?.type),
+        quantity: Number.isFinite(Number(item?.quantity))
+          ? round2(item.quantity)
+          : 0,
+      }))
+      .filter((item) => item.type && item.quantity > 0);
+
+    if (normItems.length === 0) {
+      return res.status(400).json({
+        error: 'NO_VALID_ITEMS',
+        message: 'No valid aluminum items to record.',
+      });
+    }
+
+    try {
+      const newConsumptions = await sequelize.transaction(
+        async (transaction) => {
+          const now = new Date();
+          const day = String(now.getDate()).padStart(2, '0');
+          const month = String(now.getMonth() + 1).padStart(2, '0');
+          const year = now.getFullYear();
+          const hours = String(now.getHours()).padStart(2, '0');
+          const minutes = String(now.getMinutes()).padStart(2, '0');
+          const itemDate = `${day}.${month}.${year} ${hours}:${minutes}`;
+
+          const createdRows = [];
+          for (const item of normItems) {
+            const created = await BatchAluminumConsumption.create(
+              {
+                batch_id: Number(batch_id),
+                aluminum_type: item.type,
+                quantity: item.quantity,
+                date: itemDate,
+              },
+              { transaction },
+            );
+            createdRows.push(created.toJSON());
+          }
+
+          return createdRows;
+        },
+      );
+
+      myEmitter.emit(ADD_BATCH_ALUMINUM_CONSUMPTION_SOCKET, {
+        batch_id: Number(batch_id),
+        consumptions: newConsumptions,
+      });
+
+      return res.status(200).json({ newConsumptions });
+    } catch (err) {
+      const status = Number(err.status) || 500;
+      return res.status(status).json({
+        error: err.code || 'BATCH_ALUMINUM_RECORD_FAILED',
+        message: err.message || 'Failed to record batch aluminum.',
+      });
+    }
+  },
+);
 
 // Sand
 rawMaterialsWarehouseRouter.get('/sand', async (req, res) => {

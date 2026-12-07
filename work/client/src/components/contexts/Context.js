@@ -398,6 +398,10 @@ const ProjectContextProvider = ({ children }) => {
       accessor: 'orders_article',
     },
     {
+      Header: 'Description',
+      accessor: 'description',
+    },
+    {
       Header: 'Project name',
       accessor: 'projects_name',
     },
@@ -564,6 +568,7 @@ const ProjectContextProvider = ({ children }) => {
     '/raw_material_consumption': 'Raw materials consumption',
     '/article_correction': 'Article correction',
     '/cake_fillup': 'Casting',
+    '/aluminum_comparison': 'Aluminum comparison',
   };
 
   function getPageTitleByPath(pathname = window.location.pathname) {

@@ -872,10 +872,8 @@ const WarehouseContextProvider = ({ children }) => {
           Number(warehouseItem.total_quantity || 0) - delta,
           0,
         ),
-        ordered_quantity: Math.max(
+        ordered_quantity:
           Number(warehouseItem.ordered_quantity || 0) - delta,
-          0,
-        ),
         type,
       }),
     );
@@ -946,16 +944,6 @@ const WarehouseContextProvider = ({ children }) => {
       trailer,
       allTrailerReserved,
     });
-
-    if (allTrailerReserved) {
-      await dispatch(
-        changeStatusWarehouseManagerTrailer({
-          orderId,
-          trailer,
-          status: 2,
-        }),
-      );
-    }
 
     const dispatchRowsForOrder = (order_dispatch_data || []).filter(
       (item) => Number(item.orderId) === Number(orderId) && isShippableDispatchRow(item),
@@ -1055,6 +1043,14 @@ const WarehouseContextProvider = ({ children }) => {
 
         return false;
       }
+    } else if (allTrailerReserved) {
+      await dispatch(
+        changeStatusWarehouseManagerTrailer({
+          orderId,
+          trailer,
+          status: 2,
+        }),
+      );
     }
 
     return true;
