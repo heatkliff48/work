@@ -47,7 +47,6 @@
   "writeOffDifferenceTitle": "Write off aluminum from warehouse",
   "aluminumTypeColumn": "Aluminum type",
   "absDiffColumn": "Diff, kg",
-  "writeOffQtyColumn": "Write off, kg",
   "noAluminumDifference": "There is no aluminum difference.",
   "writeOffWarehouseSuccess": "Aluminum written off from the warehouse.",
   "kg": "kg",
