@@ -34,6 +34,8 @@ const parseNumeric = (val) => {
   return Number.isFinite(num) ? num : null;
 };
 
+const isActualizedEntry = (entry) => Number(entry?.actualized) === 1;
+
 function AluminumComparison() {
   const dispatch = useDispatch();
   const { t } = useTranslation('casting');
@@ -60,7 +62,6 @@ function AluminumComparison() {
   const [isRecordingAlu, setIsRecordingAlu] = useState(false);
 
   const [writeOffModalOpen, setWriteOffModalOpen] = useState(false);
-  const [writeOffQtyByType, setWriteOffQtyByType] = useState({});
   const [isWritingOffWarehouse, setIsWritingOffWarehouse] = useState(false);
 
   const fetchConsumptions = useCallback(async () => {
@@ -359,10 +360,26 @@ function AluminumComparison() {
 
     return Array.from(batchesMap.values())
       .map((entry) => {
-        const diff = round2(entry.actual_total - entry.recipe_total);
+        const openEntries = entry.actual_entries.filter(
+          (item) => !isActualizedEntry(item),
+        );
+        const hasSettledEntries = entry.actual_entries.some(isActualizedEntry);
+        const fullyActualized =
+          entry.actual_entries.length > 0 && openEntries.length === 0;
+        const historicalDiff = round2(entry.actual_total - entry.recipe_total);
+        const openDiff = fullyActualized
+          ? 0
+          : hasSettledEntries
+            ? round2(
+                openEntries.reduce(
+                  (sum, item) => sum + (parseNumeric(item.quantity) || 0),
+                  0,
+                ),
+              )
+            : historicalDiff;
         const diffPercent =
           entry.recipe_total > 0
-            ? round2((diff / entry.recipe_total) * 100)
+            ? round2((historicalDiff / entry.recipe_total) * 100)
             : null;
 
         const actualTypesSummary = Object.entries(entry.actual_by_type)
@@ -383,7 +400,9 @@ function AluminumComparison() {
           recipe_alu_2: entry.recipe_alu_2,
           recipe_total: entry.recipe_total,
           actual_total: entry.actual_total,
-          diff,
+          diff: historicalDiff,
+          open_diff: openDiff,
+          fullyActualized,
           diff_percent: diffPercent,
           actual_types_summary: actualTypesSummary,
           actual_by_type: entry.actual_by_type,
@@ -440,15 +459,18 @@ function AluminumComparison() {
     let totalActual = 0;
     let totalCakes = 0;
 
+    let totalDiff = 0;
+
     filteredRows.forEach((row) => {
       totalRecipe += row.recipe_total;
       totalActual += row.actual_total;
       totalCakes += row.cakes_qty;
+      totalDiff += Number(row.open_diff) || 0;
     });
 
     totalRecipe = round2(totalRecipe);
     totalActual = round2(totalActual);
-    const totalDiff = round2(totalActual - totalRecipe);
+    totalDiff = round2(totalDiff);
     const totalDiffPercent =
       totalRecipe > 0 ? round2((totalDiff / totalRecipe) * 100) : null;
 
@@ -462,62 +484,83 @@ function AluminumComparison() {
     };
   }, [filteredRows]);
 
-  const aluminumTypeDiffs = useMemo(() => {
+  const actualization = useMemo(() => {
     const recipeByType = {};
     const actualByType = {};
+    const consumptionIds = [];
 
     comparisonRows.forEach((row) => {
-      Object.entries(row.recipe_by_type || {}).forEach(([type, qty]) => {
-        recipeByType[type] = round2((recipeByType[type] || 0) + Number(qty || 0));
+      const entries = row.actual_entries || [];
+      const openEntries = entries.filter((item) => !isActualizedEntry(item));
+      const hasSettledEntries = entries.some(isActualizedEntry);
+      const fullyActualized = entries.length > 0 && openEntries.length === 0;
+      if (fullyActualized) return;
+
+      openEntries.forEach((item) => {
+        if (item.id != null) consumptionIds.push(item.id);
+        const type = item.aluminum_type ? String(item.aluminum_type) : 'Unknown';
+        const qty = parseNumeric(item.quantity) || 0;
+        actualByType[type] = round2((actualByType[type] || 0) + qty);
       });
-      Object.entries(row.actual_by_type || {}).forEach(([type, qty]) => {
-        actualByType[type] = round2((actualByType[type] || 0) + Number(qty || 0));
-      });
+
+      if (!hasSettledEntries) {
+        Object.entries(row.recipe_by_type || {}).forEach(([type, qty]) => {
+          recipeByType[type] = round2(
+            (recipeByType[type] || 0) + Number(qty || 0),
+          );
+        });
+      }
     });
 
-    return [...new Set([...Object.keys(recipeByType), ...Object.keys(actualByType)])]
+    const rows = [
+      ...new Set([...Object.keys(recipeByType), ...Object.keys(actualByType)]),
+    ]
       .map((type) => ({
         type,
         diff: round2(
           Math.abs((actualByType[type] || 0) - (recipeByType[type] || 0)),
         ),
       }))
+      .filter((row) => row.diff >= 0.01)
       .sort((a, b) => a.type.localeCompare(b.type));
+
+    return { rows, consumptionIds };
   }, [comparisonRows]);
 
   const openWriteOffModal = () => {
-    const initialQty = {};
-    aluminumTypeDiffs.forEach((row) => {
-      initialQty[row.type] = '';
-    });
-    setWriteOffQtyByType(initialQty);
     setWriteOffModalOpen(true);
   };
 
   const handleWriteOffDifference = async () => {
-    const materials = aluminumTypeDiffs
-      .map((row) => {
-        const quantity = parseNumeric(writeOffQtyByType[row.type]);
-        if (quantity === null || quantity <= 0) return null;
-        return {
-          type: `Aluminum|${row.type}`,
-          quantity: round2(quantity),
-        };
-      })
-      .filter(Boolean);
+    const materials = actualization.rows.map((row) => ({
+      type: `Aluminum|${row.type}`,
+      quantity: row.diff,
+    }));
 
-    if (materials.length === 0) {
+    if (materials.length === 0 && actualization.consumptionIds.length === 0) {
       alert(t('alerts.nothingToWriteOff'));
       return;
     }
 
     setIsWritingOffWarehouse(true);
     try {
-      await axios.post(
-        `${getApiUrl()}/rawMaterialsWarehouse/raw_mat_con/update`,
-        { materials },
+      const res = await axios.post(
+        `${getApiUrl()}/rawMaterialsWarehouse/batch_aluminum_actualization`,
+        {
+          materials,
+          consumption_ids: actualization.consumptionIds,
+        },
         { withCredentials: true },
       );
+
+      const actualizedIds = new Set(res.data?.actualizedIds || []);
+      if (actualizedIds.size > 0) {
+        setConsumptions((prev) =>
+          prev.map((item) =>
+            actualizedIds.has(item.id) ? { ...item, actualized: 1 } : item,
+          ),
+        );
+      }
 
       dispatch(getWarehouseAluminum1());
       dispatch(getRawMaterialsWarehouse());
@@ -632,6 +675,23 @@ function AluminumComparison() {
             </span>
           );
         },
+      },
+      {
+        Header: 'Actualized',
+        accessor: 'fullyActualized',
+        Cell: ({ value }) =>
+          value ? (
+            <span
+              title="Actualized"
+              style={{
+                display: 'inline-block',
+                width: 14,
+                height: 14,
+                borderRadius: '50%',
+                background: '#16a34a',
+              }}
+            />
+          ) : null,
       },
     ],
     [],
@@ -858,7 +918,7 @@ function AluminumComparison() {
           <Modal.Title>{t('writeOffDifferenceTitle')}</Modal.Title>
         </Modal.Header>
         <Modal.Body>
-          {aluminumTypeDiffs.length === 0 ? (
+          {actualization.rows.length === 0 ? (
             <p style={{ color: '#64748b', marginBottom: 0 }}>
               {t('noAluminumDifference')}
             </p>
@@ -869,30 +929,13 @@ function AluminumComparison() {
                   <tr>
                     <th>{t('aluminumTypeColumn')}</th>
                     <th>{t('absDiffColumn')}</th>
-                    <th style={{ width: '180px' }}>{t('writeOffQtyColumn')}</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {aluminumTypeDiffs.map((row) => (
+                  {actualization.rows.map((row) => (
                     <tr key={row.type}>
                       <td>{row.type}</td>
                       <td>{formatKg(row.diff)}</td>
-                      <td>
-                        <input
-                          type="number"
-                          step="0.01"
-                          min="0"
-                          className="form-control form-control-sm"
-                          placeholder="0.00"
-                          value={writeOffQtyByType[row.type] ?? ''}
-                          onChange={(e) =>
-                            setWriteOffQtyByType((prev) => ({
-                              ...prev,
-                              [row.type]: e.target.value,
-                            }))
-                          }
-                        />
-                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -911,7 +954,11 @@ function AluminumComparison() {
           <Button
             variant="warning"
             onClick={handleWriteOffDifference}
-            disabled={isWritingOffWarehouse || aluminumTypeDiffs.length === 0}
+            disabled={
+              isWritingOffWarehouse ||
+              (actualization.rows.length === 0 &&
+                actualization.consumptionIds.length === 0)
+            }
           >
             {isWritingOffWarehouse ? t('modal.saving') : t('writeOffButton')}
           </Button>
@@ -1313,6 +1360,7 @@ function AluminumComparison() {
                         <th>Date</th>
                         <th>Aluminum Type</th>
                         <th>Quantity (kg)</th>
+                        <th>Actualized</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1323,6 +1371,20 @@ function AluminumComparison() {
                           <td>{item.aluminum_type}</td>
                           <td>
                             <strong>{formatKg(item.quantity)}</strong>
+                          </td>
+                          <td>
+                            {isActualizedEntry(item) ? (
+                              <span
+                                title="Actualized"
+                                style={{
+                                  display: 'inline-block',
+                                  width: 14,
+                                  height: 14,
+                                  borderRadius: '50%',
+                                  background: '#16a34a',
+                                }}
+                              />
+                            ) : null}
                           </td>
                         </tr>
                       ))}

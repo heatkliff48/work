@@ -47,7 +47,6 @@
   "writeOffDifferenceTitle": "Baja de aluminio del almacén",
   "aluminumTypeColumn": "Tipo de aluminio",
   "absDiffColumn": "Diferencia, kg",
-  "writeOffQtyColumn": "Dar de baja, kg",
   "noAluminumDifference": "No hay diferencia de aluminio.",
   "writeOffWarehouseSuccess": "Aluminio dado de baja del almacén.",
   "kg": "kg",

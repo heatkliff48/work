@@ -972,6 +972,7 @@ rawMaterialsWarehouseRouter.post(
                 aluminum_type: item.type,
                 quantity: item.quantity,
                 date: itemDate,
+                actualized: 0,
               },
               { transaction },
             );
@@ -993,6 +994,245 @@ rawMaterialsWarehouseRouter.post(
       return res.status(status).json({
         error: err.code || 'BATCH_ALUMINUM_RECORD_FAILED',
         message: err.message || 'Failed to record batch aluminum.',
+      });
+    }
+  },
+);
+
+rawMaterialsWarehouseRouter.post(
+  '/batch_aluminum_actualization',
+  async (req, res) => {
+    const { materials, consumption_ids: consumptionIds } = req.body;
+
+    const round2 = (value) =>
+      Math.round((Number(value) + Number.EPSILON) * 100) / 100;
+
+    const createRequestError = (status, code, message, shortageDetails) => {
+      const error = new Error(message);
+      error.status = status;
+      error.code = code;
+      error.shortageDetails = shortageDetails;
+      return error;
+    };
+
+    const normMaterials = (Array.isArray(materials) ? materials : [])
+      .map((material) => ({
+        type: normalizeType(material?.type),
+        quantity: Number.isFinite(Number(material?.quantity))
+          ? round2(material.quantity)
+          : 0,
+      }))
+      .filter(
+        (material) =>
+          material.type.startsWith('Aluminum|') && material.quantity > 0,
+      );
+
+    const ids = [
+      ...new Set(
+        (Array.isArray(consumptionIds) ? consumptionIds : [])
+          .map((id) => Number(id))
+          .filter((id) => Number.isInteger(id) && id > 0),
+      ),
+    ];
+
+    if (normMaterials.length === 0 && ids.length === 0) {
+      return res.status(400).json({
+        error: 'NOTHING_TO_ACTUALIZE',
+        message: 'There is no aluminum difference to write off.',
+      });
+    }
+
+    const totalsByType = normMaterials.reduce((acc, material) => {
+      const subtype = normalizeType(material.type.split('|')[1]);
+      if (!subtype) return acc;
+      acc[subtype] = round2((acc[subtype] || 0) + material.quantity);
+      return acc;
+    }, {});
+
+    try {
+      const transactionResult = await sequelize.transaction(
+        async (transaction) => {
+          let openRows = [];
+          if (ids.length > 0) {
+            openRows = await BatchAluminumConsumption.findAll({
+              where: {
+                id: { [Op.in]: ids },
+                actualized: 0,
+              },
+              transaction,
+              lock: transaction.LOCK.UPDATE,
+            });
+
+            if (openRows.length !== ids.length) {
+              throw createRequestError(
+                409,
+                'ALREADY_ACTUALIZED',
+                'Some aluminum records were already actualized. Refresh and try again.',
+              );
+            }
+          }
+
+          const now = new Date();
+          const day = String(now.getDate()).padStart(2, '0');
+          const month = String(now.getMonth() + 1).padStart(2, '0');
+          const year = now.getFullYear();
+          const currentDate = `${day}.${month}.${year}`;
+
+          const updatedAluminumRows = [];
+          let totalAluminumSpent = 0;
+
+          for (const [subtype, required] of Object.entries(totalsByType)) {
+            const records = await WarehouseAluminum1.findAll({
+              where: { type: subtype },
+              order: [
+                [sequelize.literal(`to_date("date", 'DD.MM.YYYY')`), 'ASC'],
+                ['id', 'ASC'],
+              ],
+              transaction,
+              lock: transaction.LOCK.UPDATE,
+            });
+
+            const available = round2(
+              records.reduce((total, record) => {
+                const quantity = Number(record.quantity) || 0;
+                const consumed = Number(record.consumed_quantity) || 0;
+                return total + Math.max(0, quantity - consumed);
+              }, 0),
+            );
+
+            if (available < required) {
+              throw createRequestError(
+                409,
+                'INSUFFICIENT_STOCK',
+                'Insufficient aluminum stock in warehouse.',
+                [
+                  {
+                    subtype,
+                    available,
+                    required,
+                    shortage: round2(required - available),
+                  },
+                ],
+              );
+            }
+
+            let remainingToWriteOff = required;
+            for (const record of records) {
+              if (remainingToWriteOff <= 0) break;
+
+              const quantity = round2(Number(record.quantity) || 0);
+              const consumed = round2(Number(record.consumed_quantity) || 0);
+              const recordAvailable = round2(Math.max(0, quantity - consumed));
+              if (recordAvailable <= 0) continue;
+
+              const quantityToWriteOff = round2(
+                Math.min(recordAvailable, remainingToWriteOff),
+              );
+
+              await record.update(
+                { consumed_quantity: round2(consumed + quantityToWriteOff) },
+                { transaction },
+              );
+              updatedAluminumRows.push(record.toJSON());
+              remainingToWriteOff = round2(
+                remainingToWriteOff - quantityToWriteOff,
+              );
+            }
+
+            if (remainingToWriteOff > 0.001) {
+              throw createRequestError(
+                409,
+                'INSUFFICIENT_STOCK',
+                `There is not enough aluminum subtype "${subtype}".`,
+                [{ subtype, required, shortage: remainingToWriteOff }],
+              );
+            }
+
+            totalAluminumSpent = round2(totalAluminumSpent + required);
+          }
+
+          let updatedWarehouseRecords = [];
+          if (totalAluminumSpent > 0) {
+            const aluminumSummaryRecord = await RawMaterialsWarehouse.findOne({
+              where: { material_type: 'Aluminum' },
+              transaction,
+              lock: transaction.LOCK.UPDATE,
+            });
+
+            if (!aluminumSummaryRecord) {
+              throw createRequestError(
+                409,
+                'ALUMINUM_WAREHOUSE_NOT_CONFIGURED',
+                'The general Aluminum record is missing from the warehouse.',
+              );
+            }
+
+            const totalAluminumQuantity =
+              Number(await WarehouseAluminum1.sum('quantity', { transaction })) ||
+              0;
+            const totalAluminumConsumed =
+              Number(
+                await WarehouseAluminum1.sum('consumed_quantity', {
+                  transaction,
+                }),
+              ) || 0;
+            const previousConsumed = round2(
+              Number(aluminumSummaryRecord.consumed_quantity) || 0,
+            );
+
+            await aluminumSummaryRecord.update(
+              {
+                remaining_quantity: round2(
+                  totalAluminumQuantity - totalAluminumConsumed,
+                ),
+                consumed_quantity: round2(previousConsumed + totalAluminumSpent),
+                last_updated: currentDate,
+                updatedAt: now,
+              },
+              { transaction },
+            );
+            updatedWarehouseRecords = [aluminumSummaryRecord.toJSON()];
+          }
+
+          if (openRows.length > 0) {
+            await BatchAluminumConsumption.update(
+              { actualized: 1 },
+              {
+                where: { id: { [Op.in]: openRows.map((row) => row.id) } },
+                transaction,
+              },
+            );
+          }
+
+          return {
+            updatedRecords: updatedWarehouseRecords,
+            updatedAluminumRows,
+            actualizedIds: openRows.map((row) => row.id),
+          };
+        },
+      );
+
+      if (transactionResult.updatedRecords.length) {
+        myEmitter.emit(
+          UPDATE_RAW_MATERIALS_WAREHOUSE_SOCKET,
+          transactionResult.updatedRecords,
+        );
+      }
+
+      if (transactionResult.updatedAluminumRows.length) {
+        myEmitter.emit(UPDATE_WAREHOUSE_ALUMINUM1_SOCKET, [
+          transactionResult.updatedAluminumRows.length,
+          transactionResult.updatedAluminumRows,
+        ]);
+      }
+
+      return res.status(200).json(transactionResult);
+    } catch (err) {
+      const status = Number(err.status) || 500;
+      return res.status(status).json({
+        error: err.code || 'BATCH_ALUMINUM_ACTUALIZATION_FAILED',
+        message: err.message || 'Failed to actualize aluminum difference.',
+        shortageDetails: err.shortageDetails,
       });
     }
   },
