@@ -11,9 +11,10 @@ import {
   getUpdateRelMatProductsInfoOfOrder,
   getUpdateToolProductsInfoOfOrder,
 } from '#components/redux/actions/ordersAction.js';
-import { useDispatch } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import { useTranslation } from 'react-i18next';
 import { useProjectContext } from '#components/contexts/Context.js';
+import { useProductsContext } from '#components/contexts/ProductContext.js';
 import { useState } from 'react';
 import {
   isLinearBlock,
@@ -25,6 +26,10 @@ import {
   piecesPerQuantityUnit,
 } from './packagingUtils.js';
 import { fieldLabel, translateColumns } from '../ordersI18n.js';
+import {
+  getProductVersionIds,
+  resolveBaseClientPrice,
+} from '#utils/clientProductPrice.js';
 
 const limitDecimalInput = (value, maxDecimals = 2) => {
   if (value === '' || value === null || value === undefined) return '';
@@ -76,6 +81,7 @@ const OrderProductCardInfoModal = React.memo(({ isOpen, toggle }) => {
   } = useOrderContext();
 
   const { clientPriceInfo } = useProjectContext();
+  const { productVersions } = useProductsContext();
   const { t } = useTranslation('orders');
 
   const [pricePieceColumn, quantityPiecesField] = translateColumns(t, [
@@ -84,6 +90,17 @@ const OrderProductCardInfoModal = React.memo(({ isOpen, toggle }) => {
   ]);
 
   const dispatch = useDispatch();
+  const clientProductPrices = useSelector((state) => state.clientProductPrices);
+
+  const baseClientPrice = useMemo(() => {
+    const clientId = orderCartData?.owner?.id ?? orderCartData?.owner;
+    if (!selectedProduct?.id || !clientId) return null;
+    return resolveBaseClientPrice(clientProductPrices, {
+      productId: selectedProduct.id,
+      productIds: getProductVersionIds(productVersions, selectedProduct.id),
+      clientId,
+    });
+  }, [selectedProduct, orderCartData?.owner, clientProductPrices, productVersions]);
 
   const [isReturn, setIsReturn] = useState(productOfOrder?.final_price < 0);
   // Что пользователь сейчас набирает в цене за м²; null — показываем расчётную
@@ -337,16 +354,24 @@ const OrderProductCardInfoModal = React.memo(({ isOpen, toggle }) => {
   // Прайсовая цена за м², а у U-block — за погонный метр:
   // в тех же единицах, что и quantity_m2
   const price_m2_value = useMemo(() => {
-    const result = (
+    const catalogPrice =
       (selectedProduct?.price * selectedProduct?.volumeBlockOnPallet) /
-      m2PerPallet(selectedProduct)
-    ).toFixed(2);
+      m2PerPallet(selectedProduct);
+    const storedPrice = Number(productOfOrder?.price_m2);
+    const result =
+      baseClientPrice != null
+        ? baseClientPrice
+        : productOfOrder?.price_m2 != null &&
+            productOfOrder?.price_m2 !== '' &&
+            Number.isFinite(storedPrice)
+          ? storedPrice
+          : catalogPrice;
 
     setProductOfOrder((prev) => ({
       ...prev,
       price_m2:
         orderProductType(selectedProduct?.article) == 'N'
-          ? result
+          ? result?.toFixed(2)
           : productOfOrder?.pvp,
     }));
     return result;
@@ -356,6 +381,7 @@ const OrderProductCardInfoModal = React.memo(({ isOpen, toggle }) => {
     selectedProduct?.m,
     selectedProduct?.form,
     selectedProduct?.volumeBlockOnPallet,
+    baseClientPrice,
   ]);
 
   // Прайсовая цена в том виде, в каком её хранит строка заказа:

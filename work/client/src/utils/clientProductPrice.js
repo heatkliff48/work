@@ -8,36 +8,48 @@ const projectIdOf = (projectId) => {
 const latest = (rows) =>
   rows.reduce((best, row) => (Number(row.id) > Number(best.id) ? row : best));
 
-const matchingRows = (rows, productId, clientId) => {
-  const product = Number(productId);
+export function getProductVersionIds(products, productId) {
+  const id = Number(productId);
+  if (!id) return [];
+  const product = (products || []).find((item) => Number(item.id) === id);
+  if (!product?.article) return [id];
+  const versions = (products || [])
+    .filter((item) => item.article === product.article)
+    .map((item) => Number(item.id))
+    .filter(Boolean);
+  return versions.length ? versions : [id];
+}
+
+const matchingRows = (rows, { productId, clientId, productIds }) => {
+  const ids = new Set(
+    (productIds?.length ? productIds : [productId])
+      .map(Number)
+      .filter(Boolean),
+  );
   const client = Number(clientId);
   return (rows || []).filter(
-    (row) => Number(row.product_id) === product && Number(row.client_id) === client,
+    (row) => ids.has(Number(row.product_id)) && Number(row.client_id) === client,
   );
 };
 
-export function orderLineHasClientPrice(rows, { productId, clientId }) {
-  const product = Number(productId);
-  const client = Number(clientId);
-  if (!product || !client) return false;
-  return (rows || []).some(
-    (row) => Number(row.product_id) === product && Number(row.client_id) === client,
-  );
+export function orderLineHasClientPrice(rows, options) {
+  if (!Number(options.productId) || !Number(options.clientId)) return false;
+  return matchingRows(rows, options).length > 0;
 }
 
-export function resolveBaseClientPrice(rows, { productId, clientId }) {
-  const withoutProject = matchingRows(rows, productId, clientId).filter(
+export function resolveBaseClientPrice(rows, options) {
+  const withoutProject = matchingRows(rows, options).filter(
     (row) => row.delivery_address_id == null,
   );
   if (!withoutProject.length) return null;
   return Number(latest(withoutProject).price);
 }
 
-export function resolveOrderLinePrices(rows, { productId, clientId, projectId }) {
-  const matches = matchingRows(rows, productId, clientId);
+export function resolveOrderLinePrices(rows, options) {
+  const matches = matchingRows(rows, options);
   const withoutProject = matches.filter((row) => row.delivery_address_id == null);
   const priceM2 = withoutProject.length ? Number(latest(withoutProject).price) : null;
-  const project = projectIdOf(projectId);
+  const project = projectIdOf(options.projectId);
   let projectPrice = null;
   if (project != null && priceM2 != null) {
     const withProject = matches.filter(

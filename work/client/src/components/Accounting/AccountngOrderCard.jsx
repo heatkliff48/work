@@ -226,7 +226,6 @@ const AccountngOrderCard = React.memo(() => {
     () => list_of_orders?.find((order) => order.id === orderCartData?.id),
     [list_of_orders, orderCartData?.id],
   );
-  const clientProductPrices = useSelector((state) => state.clientProductPrices);
   const deliveryM2 = currentOrder?.delivery_m2;
   const agentCommission = currentOrder?.agent_commission;
   const confirmingSurcharge = getOrderConfirmingSurcharge(currentOrder);
@@ -234,10 +233,9 @@ const AccountngOrderCard = React.memo(() => {
   // Blocks are priced with the order's delivery_m2 spread over their m2, the
   // same way the order card does, so the VAT summary and the factura include it.
   const blocksListWithDelivery = useMemo(() => {
-    const clientId = currentOrder?.owner;
     const deliveryPricePerM2 = getDeliveryPricePerM2(
       (updatedProductListOrder || []).filter((product) =>
-        blockGetsOrderDelivery(product, clientProductPrices, clientId),
+        blockGetsOrderDelivery(product),
       ),
       deliveryM2,
       updatedProductListOrder,
@@ -246,11 +244,7 @@ const AccountngOrderCard = React.memo(() => {
     return updatedProductListOrder.map((product) => {
       const catalog = productVersions?.find((p) => p.id === product.product_id);
       const blocksPerPallet = Number(catalog?.quantityBlockOnPallet) || 0;
-      const getsOrderDelivery = blockGetsOrderDelivery(
-        product,
-        clientProductPrices,
-        clientId,
-      );
+      const getsOrderDelivery = blockGetsOrderDelivery(product);
 
       return {
         ...product,
@@ -274,17 +268,13 @@ const AccountngOrderCard = React.memo(() => {
     deliveryM2,
     agentCommission,
     confirmingSurcharge,
-    clientProductPrices,
-    currentOrder?.owner,
   ]);
 
   useEffect(() => {
-    if (blocksListWithDelivery.length > 0) {
-      setProductLists((prevState) => ({
-        ...prevState,
-        products: blocksListWithDelivery,
-      }));
-    }
+    setProductLists((prevState) => ({
+      ...prevState,
+      products: blocksListWithDelivery,
+    }));
   }, [blocksListWithDelivery]);
 
   // Confirming surcharge applies to HCCA blocks only
@@ -304,12 +294,10 @@ const AccountngOrderCard = React.memo(() => {
   ]);
 
   useEffect(() => {
-    if (updatedDryMixesListOrder.length > 0) {
-      setProductLists((prevState) => ({
-        ...prevState,
-        dryMixes: updatedDryMixesListOrder,
-      }));
-    }
+    setProductLists((prevState) => ({
+      ...prevState,
+      dryMixes: updatedDryMixesListOrder,
+    }));
   }, [updatedDryMixesListOrder]);
 
   const updatedAnchorsListOrder = useMemo(() => {
@@ -327,12 +315,10 @@ const AccountngOrderCard = React.memo(() => {
   ]);
 
   useEffect(() => {
-    if (updatedAnchorsListOrder.length > 0) {
-      setProductLists((prevState) => ({
-        ...prevState,
-        anchors: updatedAnchorsListOrder,
-      }));
-    }
+    setProductLists((prevState) => ({
+      ...prevState,
+      anchors: updatedAnchorsListOrder,
+    }));
   }, [updatedAnchorsListOrder]);
 
   const updatedToolsListOrder = useMemo(() => {
@@ -345,12 +331,10 @@ const AccountngOrderCard = React.memo(() => {
   }, [toolProductsOfOrders, latestTools, tool, addProductArticleToOrderList]);
 
   useEffect(() => {
-    if (updatedToolsListOrder.length > 0) {
-      setProductLists((prevState) => ({
-        ...prevState,
-        tools: updatedToolsListOrder,
-      }));
-    }
+    setProductLists((prevState) => ({
+      ...prevState,
+      tools: updatedToolsListOrder,
+    }));
   }, [updatedToolsListOrder]);
 
   const updatedRelatedMaterialsListOrder = useMemo(() => {
@@ -368,12 +352,10 @@ const AccountngOrderCard = React.memo(() => {
   ]);
 
   useEffect(() => {
-    if (updatedRelatedMaterialsListOrder.length > 0) {
-      setProductLists((prevState) => ({
-        ...prevState,
-        related_materials: updatedRelatedMaterialsListOrder,
-      }));
-    }
+    setProductLists((prevState) => ({
+      ...prevState,
+      related_materials: updatedRelatedMaterialsListOrder,
+    }));
   }, [updatedRelatedMaterialsListOrder]);
 
   const statusChangeHandler = (newStatus) => {

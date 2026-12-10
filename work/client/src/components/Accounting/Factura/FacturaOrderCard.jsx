@@ -158,12 +158,10 @@ const FacturaOrderCard = React.memo(() => {
   }, [productListOrder, productVersions, addProductArticleToOrderList]);
 
   useEffect(() => {
-    if (updatedProductListOrder.length > 0) {
-      setProductLists((prevState) => ({
-        ...prevState,
-        products: updatedProductListOrder,
-      }));
-    }
+    setProductLists((prevState) => ({
+      ...prevState,
+      products: updatedProductListOrder,
+    }));
   }, [updatedProductListOrder]);
 
   const updatedDryMixesListOrder = useMemo(() => {
@@ -181,12 +179,10 @@ const FacturaOrderCard = React.memo(() => {
   ]);
 
   useEffect(() => {
-    if (updatedDryMixesListOrder.length > 0) {
-      setProductLists((prevState) => ({
-        ...prevState,
-        dryMixes: updatedDryMixesListOrder,
-      }));
-    }
+    setProductLists((prevState) => ({
+      ...prevState,
+      dryMixes: updatedDryMixesListOrder,
+    }));
   }, [updatedDryMixesListOrder]);
 
   const updatedAnchorsListOrder = useMemo(() => {
@@ -204,12 +200,10 @@ const FacturaOrderCard = React.memo(() => {
   ]);
 
   useEffect(() => {
-    if (updatedAnchorsListOrder.length > 0) {
-      setProductLists((prevState) => ({
-        ...prevState,
-        anchors: updatedAnchorsListOrder,
-      }));
-    }
+    setProductLists((prevState) => ({
+      ...prevState,
+      anchors: updatedAnchorsListOrder,
+    }));
   }, [updatedAnchorsListOrder]);
 
   const updatedToolsListOrder = useMemo(() => {
@@ -222,12 +216,10 @@ const FacturaOrderCard = React.memo(() => {
   }, [toolProductsOfOrders, latestTools, tool, addProductArticleToOrderList]);
 
   useEffect(() => {
-    if (updatedToolsListOrder.length > 0) {
-      setProductLists((prevState) => ({
-        ...prevState,
-        tools: updatedToolsListOrder,
-      }));
-    }
+    setProductLists((prevState) => ({
+      ...prevState,
+      tools: updatedToolsListOrder,
+    }));
   }, [updatedToolsListOrder]);
 
   const updatedRelatedMaterialsListOrder = useMemo(() => {
@@ -245,12 +237,10 @@ const FacturaOrderCard = React.memo(() => {
   ]);
 
   useEffect(() => {
-    if (updatedRelatedMaterialsListOrder.length > 0) {
-      setProductLists((prevState) => ({
-        ...prevState,
-        related_materials: updatedRelatedMaterialsListOrder,
-      }));
-    }
+    setProductLists((prevState) => ({
+      ...prevState,
+      related_materials: updatedRelatedMaterialsListOrder,
+    }));
   }, [updatedRelatedMaterialsListOrder]);
 
   useEffect(() => {

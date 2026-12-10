@@ -14,6 +14,7 @@ import {
   FiRotateCcw,
 } from 'react-icons/fi';
 import Table from '#components/Table/Table.jsx';
+import { getProductVersionIds } from '#utils/clientProductPrice.js';
 import { useProductsContext } from '#components/contexts/ProductContext.js';
 import { useUsersContext } from '#components/contexts/UserContext.js';
 import {
@@ -61,7 +62,7 @@ const productLabel = (product) => {
 
 export default function ClientProductPrices() {
   const dispatch = useDispatch();
-  const { latestProducts } = useProductsContext();
+  const { latestProducts, productVersions } = useProductsContext();
   const { user, roles, checkUserAccess } = useUsersContext();
   const clients = useSelector((state) => state.clients);
   const deliveryAddresses = useSelector((state) => state.deliveryAddresses);
@@ -93,9 +94,9 @@ export default function ClientProductPrices() {
   // Lookup maps
   const productById = useMemo(() => {
     const map = new Map();
-    (latestProducts || []).forEach((product) => map.set(product.id, product));
+    (productVersions || []).forEach((product) => map.set(product.id, product));
     return map;
-  }, [latestProducts]);
+  }, [productVersions]);
 
   const clientById = useMemo(() => {
     const map = new Map();
@@ -108,6 +109,9 @@ export default function ClientProductPrices() {
     (deliveryAddresses || []).forEach((address) => map.set(address.id, address));
     return map;
   }, [deliveryAddresses]);
+
+  const isSameProduct = (leftId, rightId) =>
+    getProductVersionIds(productVersions, leftId).includes(Number(rightId));
 
   // Options lists
   const products = useMemo(
@@ -166,11 +170,11 @@ export default function ClientProductPrices() {
     if (!createProductId || !createClientId) return null;
     return (rows || []).find(
       (row) =>
-        Number(row.product_id) === Number(createProductId) &&
+        isSameProduct(row.product_id, createProductId) &&
         Number(row.client_id) === Number(createClientId) &&
         row.delivery_address_id == null,
     );
-  }, [rows, createProductId, createClientId]);
+  }, [rows, createProductId, createClientId, productVersions]);
 
   // When scope is switched to project, ensure base price is present
   useEffect(() => {
@@ -186,20 +190,27 @@ export default function ClientProductPrices() {
       createScope === 'project' && createProjectId ? Number(createProjectId) : null;
     return (rows || []).find(
       (row) =>
-        Number(row.product_id) === Number(createProductId) &&
+        isSameProduct(row.product_id, createProductId) &&
         Number(row.client_id) === Number(createClientId) &&
         (targetProject == null
           ? row.delivery_address_id == null
           : Number(row.delivery_address_id) === targetProject),
     );
-  }, [rows, createProductId, createClientId, createScope, createProjectId]);
+  }, [
+    rows,
+    createProductId,
+    createClientId,
+    createScope,
+    createProjectId,
+    productVersions,
+  ]);
 
   // Helper to check dependent project prices for a base price row
   const getDependentProjects = (row) => {
     if (row.delivery_address_id != null) return [];
     return (rows || []).filter(
       (r) =>
-        Number(r.product_id) === Number(row.product_id) &&
+        isSameProduct(r.product_id, row.product_id) &&
         Number(r.client_id) === Number(row.client_id) &&
         r.delivery_address_id != null,
     );
@@ -210,7 +221,7 @@ export default function ClientProductPrices() {
     if (row.delivery_address_id == null) return null;
     const base = (rows || []).find(
       (r) =>
-        Number(r.product_id) === Number(row.product_id) &&
+        isSameProduct(r.product_id, row.product_id) &&
         Number(r.client_id) === Number(row.client_id) &&
         r.delivery_address_id == null,
     );
@@ -255,7 +266,7 @@ export default function ClientProductPrices() {
       if (clientFilter && String(row.client_id) !== String(clientFilter)) {
         return false;
       }
-      if (productFilter && String(row.product_id) !== String(productFilter)) {
+      if (productFilter && !isSameProduct(row.product_id, productFilter)) {
         return false;
       }
       if (scopeFilter === 'base' && row.delivery_address_id != null) {
@@ -266,13 +277,17 @@ export default function ClientProductPrices() {
       }
       return true;
     });
-  }, [tableRows, clientFilter, productFilter, scopeFilter]);
+  }, [tableRows, clientFilter, productFilter, scopeFilter, productVersions]);
 
   // KPI statistics
   const stats = useMemo(() => {
     const total = (rows || []).length;
     const clientIds = new Set((rows || []).map((r) => r.client_id));
-    const productIds = new Set((rows || []).map((r) => r.product_id));
+    const productIds = new Set(
+      (rows || []).map(
+        (r) => productById.get(r.product_id)?.article || r.product_id,
+      ),
+    );
     const projectPricesCount = (rows || []).filter(
       (r) => r.delivery_address_id != null,
     ).length;
@@ -283,7 +298,7 @@ export default function ClientProductPrices() {
       productsCount: productIds.size,
       projectPricesCount,
     };
-  }, [rows]);
+  }, [rows, productById]);
 
   // Table columns definition
   const columns = useMemo(

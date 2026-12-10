@@ -10,17 +10,19 @@ const projectIdOf = (projectId) => {
 const latest = (rows) =>
   rows.reduce((best, row) => (Number(row.id) > Number(best.id) ? row : best));
 
-const matchingRows = (rows, productId, clientId) => {
-  const product = Number(productId);
+const matchingRows = (rows, { productId, clientId, productIds }) => {
+  const ids = new Set(
+    (productIds?.length ? productIds : [productId]).map(Number).filter(Boolean),
+  );
   const client = Number(clientId);
   return (rows || []).filter(
-    (row) => Number(row.product_id) === product && Number(row.client_id) === client,
+    (row) => ids.has(Number(row.product_id)) && Number(row.client_id) === client,
   );
 };
 
-// Цена Price, EURO per m2: последняя запись продукта и клиента без проекта.
-function resolveBaseClientPrice(rows, { productId, clientId }) {
-  const withoutProject = matchingRows(rows, productId, clientId).filter(
+// Цена Price, EURO per m2: последняя запись артикула и клиента без проекта.
+function resolveBaseClientPrice(rows, options) {
+  const withoutProject = matchingRows(rows, options).filter(
     (row) => row.delivery_address_id == null,
   );
   if (!withoutProject.length) return null;
@@ -29,11 +31,11 @@ function resolveBaseClientPrice(rows, { productId, clientId }) {
 
 // Цена с проектом и базовая цена без проекта. Базовая нужна, чтобы из их
 // разницы посчитать включённую в цену доставку.
-function resolveOrderLinePrices(rows, { productId, clientId, projectId }) {
-  const matches = matchingRows(rows, productId, clientId);
+function resolveOrderLinePrices(rows, options) {
+  const matches = matchingRows(rows, options);
   const withoutProject = matches.filter((row) => row.delivery_address_id == null);
   const priceM2 = withoutProject.length ? Number(latest(withoutProject).price) : null;
-  const project = projectIdOf(projectId);
+  const project = projectIdOf(options.projectId);
   let projectPrice = null;
   if (project != null && priceM2 != null) {
     const withProject = matches.filter(

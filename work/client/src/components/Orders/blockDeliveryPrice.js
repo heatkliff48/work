@@ -1,25 +1,19 @@
-import { orderLineHasClientPrice } from '#utils/clientProductPrice.js';
-
 // delivery_m2 is the order's delivery cost for all HCCA blocks. It is spread
 // evenly over the blocks' real m2 and added to each line's price per m2.
-// Lines whose product and client are in the client price table are left out:
-// that delivery does not apply to them. Shared by the order card and the
-// accounting card so both show the same prices and totals.
+// Lines with a fixed project price already include delivery and are left out.
+// Shared by the order card and the accounting card so both show the same prices
+// and totals.
 //
 // When an order has lines with a fixed price with delivery (fixed_price_m2_with_delivery),
 // the transport cost embedded in those lines ((fixed - base) * qty) is already
 // included in their line price. Only delivery exceeding that fixed sum should
 // be spread over the remaining lines.
 
-export const blockGetsOrderDelivery = (product, clientPrices, clientId) => {
+export const blockGetsOrderDelivery = (product) => {
   const hasFixedDeliveryPrice =
     product?.fixed_price_m2_with_delivery != null &&
     product?.fixed_price_m2_with_delivery !== '';
-  if (hasFixedDeliveryPrice) return false;
-  return !orderLineHasClientPrice(clientPrices, {
-    productId: product?.product_id,
-    clientId,
-  });
+  return !hasFixedDeliveryPrice;
 };
 
 export const getFixedDeliveryTotal = (blocks) => {
@@ -101,15 +95,20 @@ export const calcBlockPriceWithDelivery = (
 ) => {
   const fixedDeliveryPrice = product?.fixed_price_m2_with_delivery;
   if (fixedDeliveryPrice != null && fixedDeliveryPrice !== '') {
-    // Цена с проектом — это сама Price with delivery. Цена за м² остаётся
-    // ценой клиента без проекта, и к ней по-прежнему добавляется комиссия агента.
-    const price_m2_with_delivery = round2(Number(fixedDeliveryPrice));
-    const price_m2_with_markups = round2(
-      applyAgentCommission(product?.price_m2, agentCommission),
+    // Комиссия агента применяется к базовой цене, confirming — ко всей
+    // проектной цене с доставкой.
+    const basePrice = Number(product?.price_m2 || 0);
+    const priceAfterAgent = applyAgentCommission(basePrice, agentCommission);
+    const priceWithAgent =
+      Number(fixedDeliveryPrice) + (priceAfterAgent - basePrice);
+    const priceWithMarkups = applyConfirmingSurcharge(
+      priceWithAgent,
+      confirmingSurcharge,
     );
+    const price_m2_with_markups = round2(priceAfterAgent);
     const quantity_real = Number(product?.quantity_real || 0);
     const discount = Number(product?.discount || 0);
-    const netPrice = (price_m2_with_delivery * (100 - discount)) / 100;
+    const netPrice = (priceWithMarkups * (100 - discount)) / 100;
     const final_price = netPrice * quantity_real;
 
     // Вывод в консоль для фиксированной проектной цены
@@ -120,7 +119,7 @@ export const calcBlockPriceWithDelivery = (
       'order.delivery_m2': orderDeliveryM2,
       quantity_real,
       agent_commission: agentCommission,
-      priceWithDeliveryBase: price_m2_with_delivery,
+      priceWithDeliveryBase: round2(priceWithMarkups),
       price_m2_with_delivery: round2(netPrice),
       surcharge: confirmingSurcharge,
     });

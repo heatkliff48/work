@@ -1,7 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import DatePicker from 'react-datepicker';
 import 'react-datepicker/dist/react-datepicker.css';
-import { useDispatch, useSelector } from 'react-redux';
+import { useDispatch } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -202,7 +202,6 @@ function LiberarModal({ show, onHide, orderCartData, productLists }) {
   const { latestDryMix, latestAnchors, latestTools, latestRelatedMaterials } =
     useProductsTypeJournalContext();
   const dispatch = useDispatch();
-  const clientProductPrices = useSelector((state) => state.clientProductPrices);
   const navigate = useNavigate();
   const [selectedDate, setSelectedDate] = useState(new Date());
   // Line key -> quantity as typed. A block row has one line per package it
@@ -465,10 +464,9 @@ function LiberarModal({ show, onHide, orderCartData, productLists }) {
     // без надбавки confirming. Надбавка считается заново на дочернем заказе
     // поверх цены с доставкой, поэтому вычитать её из price_m2_with_delivery
     // нельзя: в разнице уже сидит процент и на блок, и на доставку.
-    const orderClientId = orderCartData?.owner?.id ?? orderCartData?.owner;
     const deliveryPerM2 = getDeliveryPricePerM2(
       (productLists.products || []).filter((product) =>
-        blockGetsOrderDelivery(product, clientProductPrices, orderClientId),
+        blockGetsOrderDelivery(product),
       ),
       orderCartData?.delivery_m2,
       productLists.products,
@@ -485,7 +483,7 @@ function LiberarModal({ show, onHide, orderCartData, productLists }) {
                   Number(prod.quantity_m2 || 0),
               )
             : 0;
-        if (!blockGetsOrderDelivery(prod, clientProductPrices, orderClientId)) {
+        if (!blockGetsOrderDelivery(prod)) {
           return acc + fixedDelivery;
         }
         return acc + deliveryPerM2 * Number(prod.quantity_m2 || 0);

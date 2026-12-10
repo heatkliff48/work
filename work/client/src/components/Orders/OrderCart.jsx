@@ -143,8 +143,6 @@ const OrderCart = React.memo(() => {
   const navigate = useNavigate();
 
   const reservedProducts = useSelector((state) => state.reservedProducts);
-  const clientProductPrices = useSelector((state) => state.clientProductPrices);
-
   const [selectedPersonInCharge, setSelectedPersonInCharge] = useState();
   const [dataValue, setDataValue] = useState(new Date());
   const [newDescription, setNewDescription] = useState('');
@@ -446,22 +444,16 @@ const OrderCart = React.memo(() => {
     );
   }, [productsOfOrders, productVersions, addProductArticleToOrderList]);
 
-  const orderClientId = orderCartData?.owner?.id ?? orderCartData?.owner;
   const deliveryPricePerM2 = useMemo(
     () =>
       getDeliveryPricePerM2(
         (updatedProductListOrder || []).filter((product) =>
-          blockGetsOrderDelivery(product, clientProductPrices, orderClientId),
+          blockGetsOrderDelivery(product),
         ),
         orderCartData?.delivery_m2,
         updatedProductListOrder,
       ),
-    [
-      updatedProductListOrder,
-      orderCartData?.delivery_m2,
-      clientProductPrices,
-      orderClientId,
-    ],
+    [updatedProductListOrder, orderCartData?.delivery_m2],
   );
 
   const confirmingSurcharge = getOrderConfirmingSurcharge(orderCartData);
@@ -471,11 +463,7 @@ const OrderCart = React.memo(() => {
       const quantity_m2 = Number(product?.quantity_m2 || 0);
       const quantity_real = Number(product?.quantity_real || 0);
 
-      const getsOrderDelivery = blockGetsOrderDelivery(
-        product,
-        clientProductPrices,
-        orderClientId,
-      );
+      const getsOrderDelivery = blockGetsOrderDelivery(product);
       const delivery_m2_share = getsOrderDelivery
         ? deliveryPricePerM2 * quantity_real
         : 0;
@@ -513,17 +501,13 @@ const OrderCart = React.memo(() => {
     deliveryPricePerM2,
     orderCartData?.agent_commission,
     confirmingSurcharge,
-    clientProductPrices,
-    orderClientId,
   ]);
 
   useEffect(() => {
-    if (blocksListWithDeliveryM2.length > 0) {
-      setProductLists((prevState) => ({
-        ...prevState,
-        products: blocksListWithDeliveryM2,
-      }));
-    }
+    setProductLists((prevState) => ({
+      ...prevState,
+      products: blocksListWithDeliveryM2,
+    }));
   }, [blocksListWithDeliveryM2]);
 
   const updatedDryMixesListOrder = useMemo(() => {
@@ -540,14 +524,11 @@ const OrderCart = React.memo(() => {
     addProductArticleToOrderList,
   ]);
 
-  // Обновляем состояние отдельно
   useEffect(() => {
-    if (updatedDryMixesListOrder.length > 0) {
-      setProductLists((prevState) => ({
-        ...prevState,
-        dryMixes: updatedDryMixesListOrder,
-      }));
-    }
+    setProductLists((prevState) => ({
+      ...prevState,
+      dryMixes: updatedDryMixesListOrder,
+    }));
   }, [updatedDryMixesListOrder]);
 
   const updatedAnchorsListOrder = useMemo(() => {
@@ -565,12 +546,10 @@ const OrderCart = React.memo(() => {
   ]);
 
   useEffect(() => {
-    if (updatedAnchorsListOrder.length > 0) {
-      setProductLists((prevState) => ({
-        ...prevState,
-        anchors: updatedAnchorsListOrder,
-      }));
-    }
+    setProductLists((prevState) => ({
+      ...prevState,
+      anchors: updatedAnchorsListOrder,
+    }));
   }, [updatedAnchorsListOrder]);
 
   const updatedToolsListOrder = useMemo(() => {
@@ -583,12 +562,10 @@ const OrderCart = React.memo(() => {
   }, [toolProductsOfOrders, latestTools, tool, addProductArticleToOrderList]);
 
   useEffect(() => {
-    if (updatedToolsListOrder.length > 0) {
-      setProductLists((prevState) => ({
-        ...prevState,
-        tools: updatedToolsListOrder,
-      }));
-    }
+    setProductLists((prevState) => ({
+      ...prevState,
+      tools: updatedToolsListOrder,
+    }));
   }, [updatedToolsListOrder]);
 
   const updatedRelatedMaterialsListOrder = useMemo(() => {
@@ -606,12 +583,10 @@ const OrderCart = React.memo(() => {
   ]);
 
   useEffect(() => {
-    if (updatedRelatedMaterialsListOrder.length > 0) {
-      setProductLists((prevState) => ({
-        ...prevState,
-        related_materials: updatedRelatedMaterialsListOrder,
-      }));
-    }
+    setProductLists((prevState) => ({
+      ...prevState,
+      related_materials: updatedRelatedMaterialsListOrder,
+    }));
   }, [updatedRelatedMaterialsListOrder]);
 
   const handleInputChange = (e) => {

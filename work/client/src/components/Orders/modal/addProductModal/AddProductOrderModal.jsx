@@ -22,7 +22,10 @@ import {
   piecesPerQuantityUnit,
 } from '../packagingUtils.js';
 import { fieldLabel, translateColumns } from '../../ordersI18n.js';
-import { resolveBaseClientPrice } from '#utils/clientProductPrice.js';
+import {
+  getProductVersionIds,
+  resolveOrderLinePrices,
+} from '#utils/clientProductPrice.js';
 
 const limitDecimalInput = (value, maxDecimals = 2) => {
   if (value === '' || value === null || value === undefined) return '';
@@ -73,7 +76,7 @@ const AddProductOrderModal = React.memo(({ isOpen, toggle }) => {
     setNewOrder,
     setRandomFillComplete,
   } = useOrderContext();
-  const { COLUMNS, latestProducts } = useProductsContext();
+  const { COLUMNS, latestProducts, productVersions } = useProductsContext();
   const { clientPriceInfo } = useProjectContext();
   const { t } = useTranslation('orders');
 
@@ -117,13 +120,26 @@ const AddProductOrderModal = React.memo(({ isOpen, toggle }) => {
     (el) => el.article === orderCartData.article,
   );
 
-  const baseClientPrice = useMemo(() => {
-    if (!selectedProduct?.id || !haveOrderClient?.owner) return null;
-    return resolveBaseClientPrice(clientProductPrices, {
+  const { priceM2: baseClientPrice, projectPrice } = useMemo(() => {
+    if (!selectedProduct?.id || !haveOrderClient?.owner) {
+      return { priceM2: null, projectPrice: null };
+    }
+    return resolveOrderLinePrices(clientProductPrices, {
       productId: selectedProduct.id,
+      productIds: getProductVersionIds(productVersions, selectedProduct.id),
       clientId: haveOrderClient.owner,
+      projectId:
+        orderCartData?.deliveryAddress?.id ??
+        orderCartData?.del_adr_id ??
+        haveOrderClient?.del_adr_id,
     });
-  }, [selectedProduct, haveOrderClient, clientProductPrices]);
+  }, [
+    selectedProduct,
+    haveOrderClient,
+    orderCartData,
+    clientProductPrices,
+    productVersions,
+  ]);
 
   const handlerAddProductOrder = useCallback(
     (row) => {
@@ -301,15 +317,16 @@ const AddProductOrderModal = React.memo(({ isOpen, toggle }) => {
     const catalog =
       (selectedProduct.price * selectedProduct.volumeBlockOnPallet) /
       m2PerPallet(selectedProduct);
-    const result = baseClientPrice != null ? baseClientPrice : catalog;
+    const basePrice = baseClientPrice != null ? baseClientPrice : catalog;
+    const displayPrice = projectPrice != null ? projectPrice : basePrice;
 
     setProductOfOrder((prev) => ({
       ...prev,
-      price_m2: result?.toFixed(2),
+      price_m2: basePrice?.toFixed(2),
     }));
 
-    return formatFixed(result, 2, ',');
-  }, [selectedProduct, baseClientPrice]);
+    return formatFixed(displayPrice, 2, ',');
+  }, [selectedProduct, baseClientPrice, projectPrice]);
 
   const listPriceM2 = parseLocalNumber(price_m2_value) || 0;
 
