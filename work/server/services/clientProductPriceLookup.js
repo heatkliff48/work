@@ -10,13 +10,16 @@ const projectIdOf = (projectId) => {
 const latest = (rows) =>
   rows.reduce((best, row) => (Number(row.id) > Number(best.id) ? row : best));
 
-const matchingRows = (rows, { productId, clientId, productIds }) => {
+const matchingRows = (rows, { productId, clientId, productIds, productType = 'block' }) => {
   const ids = new Set(
     (productIds?.length ? productIds : [productId]).map(Number).filter(Boolean),
   );
   const client = Number(clientId);
   return (rows || []).filter(
-    (row) => ids.has(Number(row.product_id)) && Number(row.client_id) === client,
+    (row) =>
+      (row.product_type || 'block') === productType &&
+      ids.has(Number(row.product_id)) &&
+      Number(row.client_id) === client,
   );
 };
 

@@ -7,6 +7,11 @@ module.exports = (sequelize, DataTypes) => {
   }
   ClientProductPrices.init(
     {
+      product_type: {
+        type: DataTypes.STRING(32),
+        allowNull: false,
+        defaultValue: 'block',
+      },
       product_id: {
         type: DataTypes.INTEGER,
         allowNull: false,

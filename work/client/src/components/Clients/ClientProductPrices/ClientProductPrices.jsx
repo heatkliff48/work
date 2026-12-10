@@ -22,6 +22,7 @@ import {
   updateClientProductPrice,
   deleteClientProductPrice,
 } from '#components/redux/actions/clientProductPricesAction.js';
+import ClientAuxiliaryProductPrices from './ClientAuxiliaryProductPrices.jsx';
 import '#components/Clients/ClientsInfo/clientsDrawer.css';
 import './ClientProductPrices.css';
 
@@ -60,13 +61,20 @@ const productLabel = (product) => {
   return [article, description].filter(Boolean).join(' — ');
 };
 
-export default function ClientProductPrices() {
+function BlockProductPrices() {
   const dispatch = useDispatch();
   const { latestProducts, productVersions } = useProductsContext();
   const { user, roles, checkUserAccess } = useUsersContext();
   const clients = useSelector((state) => state.clients);
   const deliveryAddresses = useSelector((state) => state.deliveryAddresses);
-  const rows = useSelector((state) => state.clientProductPrices);
+  const allRows = useSelector((state) => state.clientProductPrices);
+  const rows = useMemo(
+    () =>
+      (allRows || []).filter(
+        (row) => !row.product_type || row.product_type === 'block',
+      ),
+    [allRows],
+  );
   const access = checkUserAccess(user, roles, 'client_product_prices');
 
   // Filters state
@@ -278,27 +286,6 @@ export default function ClientProductPrices() {
       return true;
     });
   }, [tableRows, clientFilter, productFilter, scopeFilter, productVersions]);
-
-  // KPI statistics
-  const stats = useMemo(() => {
-    const total = (rows || []).length;
-    const clientIds = new Set((rows || []).map((r) => r.client_id));
-    const productIds = new Set(
-      (rows || []).map(
-        (r) => productById.get(r.product_id)?.article || r.product_id,
-      ),
-    );
-    const projectPricesCount = (rows || []).filter(
-      (r) => r.delivery_address_id != null,
-    ).length;
-
-    return {
-      total,
-      clientsCount: clientIds.size,
-      productsCount: productIds.size,
-      projectPricesCount,
-    };
-  }, [rows, productById]);
 
   // Table columns definition
   const columns = useMemo(
@@ -571,37 +558,7 @@ export default function ClientProductPrices() {
   const numericCreatePrice = parsePrice(createPrice);
 
   return (
-    <div className="cl-page cpp-page">
-      {/* Header & KPI Bar */}
-      <div className="cl-page__head">
-        <div>
-          <div className="cl-page__eyebrow">Sales · Pricing</div>
-          <h1 className="cl-page__title">Client product prices</h1>
-        </div>
-
-        <div className="cpp-stats">
-          <div className="cpp-stat-item">
-            <div className="cpp-stat-item__num">{stats.total}</div>
-            <div className="cpp-stat-item__label">Total rules</div>
-          </div>
-          <div className="cpp-stat-divider" />
-          <div className="cpp-stat-item">
-            <div className="cpp-stat-item__num">{stats.clientsCount}</div>
-            <div className="cpp-stat-item__label">Clients</div>
-          </div>
-          <div className="cpp-stat-divider" />
-          <div className="cpp-stat-item">
-            <div className="cpp-stat-item__num">{stats.productsCount}</div>
-            <div className="cpp-stat-item__label">Products</div>
-          </div>
-          <div className="cpp-stat-divider" />
-          <div className="cpp-stat-item">
-            <div className="cpp-stat-item__num">{stats.projectPricesCount}</div>
-            <div className="cpp-stat-item__label">Projects</div>
-          </div>
-        </div>
-      </div>
-
+    <>
       {/* Main Table with Custom Toolbar */}
       <Table
         COLUMN_DATA={columns}
@@ -1190,6 +1147,89 @@ export default function ClientProductPrices() {
           </button>
         </div>
       </Modal>
+    </>
+  );
+}
+
+export default function ClientProductPrices() {
+  const [activeTab, setActiveTab] = useState('blocks');
+  const rows = useSelector((state) => state.clientProductPrices);
+
+  const stats = useMemo(() => {
+    const clientIds = new Set((rows || []).map((row) => row.client_id));
+    const productIds = new Set(
+      (rows || []).map(
+        (row) => `${row.product_type || 'block'}:${row.product_id}`,
+      ),
+    );
+    return {
+      total: (rows || []).length,
+      clientsCount: clientIds.size,
+      productsCount: productIds.size,
+      projectPricesCount: (rows || []).filter(
+        (row) => row.delivery_address_id != null,
+      ).length,
+    };
+  }, [rows]);
+
+  return (
+    <div className="cl-page cpp-page">
+      <div className="cl-page__head">
+        <div>
+          <div className="cl-page__eyebrow">Sales · Pricing</div>
+          <h1 className="cl-page__title">Client product prices</h1>
+        </div>
+
+        <div className="cpp-stats">
+          <div className="cpp-stat-item">
+            <div className="cpp-stat-item__num">{stats.total}</div>
+            <div className="cpp-stat-item__label">Total rules</div>
+          </div>
+          <div className="cpp-stat-divider" />
+          <div className="cpp-stat-item">
+            <div className="cpp-stat-item__num">{stats.clientsCount}</div>
+            <div className="cpp-stat-item__label">Clients</div>
+          </div>
+          <div className="cpp-stat-divider" />
+          <div className="cpp-stat-item">
+            <div className="cpp-stat-item__num">{stats.productsCount}</div>
+            <div className="cpp-stat-item__label">Products</div>
+          </div>
+          <div className="cpp-stat-divider" />
+          <div className="cpp-stat-item">
+            <div className="cpp-stat-item__num">{stats.projectPricesCount}</div>
+            <div className="cpp-stat-item__label">Projects</div>
+          </div>
+        </div>
+      </div>
+
+      <div className="cpp-tabs" role="tablist" aria-label="Product price categories">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'blocks'}
+          className={`cpp-tab ${activeTab === 'blocks' ? 'active' : ''}`}
+          onClick={() => setActiveTab('blocks')}
+        >
+          Blocks
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'other'}
+          className={`cpp-tab ${activeTab === 'other' ? 'active' : ''}`}
+          onClick={() => setActiveTab('other')}
+        >
+          Other products · base prices
+        </button>
+      </div>
+
+      {activeTab === 'blocks' ? (
+        <BlockProductPrices />
+      ) : (
+        <ClientAuxiliaryProductPrices />
+      )}
     </div>
   );
 }
+

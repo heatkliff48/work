@@ -130,6 +130,32 @@ const updateOrderFields = async (orderId, values) => Orders.sequelize.transactio
   },
 );
 
+const applyClientBasePrice = async (
+  orderId,
+  productId,
+  productType,
+  productOfOrder,
+  quantityField,
+) => {
+  const order = await Orders.findByPk(orderId, { attributes: ['owner'] });
+  if (!order?.owner) return productOfOrder;
+  const clientPrice = await ClientProductPricesRepository.findBasePrice({
+    productId,
+    clientId: order.owner,
+    productType,
+  });
+  if (clientPrice == null) return productOfOrder;
+
+  const quantity = Number(productOfOrder[quantityField] || 0);
+  const discount = Number(productOfOrder.discount) || 0;
+  const finalPrice = clientPrice * quantity * Math.abs(100 - discount) / 100;
+  return {
+    ...productOfOrder,
+    pvp: quantity > 0 ? (finalPrice / quantity).toFixed(2) : 0,
+    final_price: finalPrice.toFixed(2),
+  };
+};
+
 const createOrderProduct = async (Model, values) => Orders.sequelize.transaction(
   async (transaction) => {
     const order = await lockOrder(values.order_id, transaction);
@@ -735,6 +761,13 @@ class OrdersRepository {
   static async getUpdateDryMixedProductsOfOrder(newDryMixedProductsOfOrder) {
     try {
       const { order_id, productOfOrder } = newDryMixedProductsOfOrder;
+      const pricedProductOfOrder = await applyClientBasePrice(
+        order_id,
+        productOfOrder.dry_mixed_id,
+        'dry_mix',
+        productOfOrder,
+        'quantity_real_ud',
+      );
 
       const {
         dry_mixed_id,
@@ -745,7 +778,7 @@ class OrdersRepository {
         discount,
         final_price,
         pvp,
-      } = productOfOrder;
+      } = pricedProductOfOrder;
 
       const product_of_order = await createOrderProduct(OrderDryMixedProducts, {
         order_id,
@@ -788,6 +821,13 @@ class OrdersRepository {
   static async getUpdateAnchorProductsOfOrder(newAnchorProductsOfOrder) {
     try {
       const { order_id, productOfOrder } = newAnchorProductsOfOrder;
+      const pricedProductOfOrder = await applyClientBasePrice(
+        order_id,
+        productOfOrder.anchor_id,
+        'anchor',
+        productOfOrder,
+        'quantity_real_ud',
+      );
 
       const {
         anchor_id,
@@ -798,7 +838,7 @@ class OrdersRepository {
         discount,
         final_price,
         pvp,
-      } = productOfOrder;
+      } = pricedProductOfOrder;
 
       const product_of_order = await createOrderProduct(OrderAnchorProducts, {
         order_id,
@@ -841,9 +881,16 @@ class OrdersRepository {
   static async getUpdateToolProductsOfOrder(newToolProductsOfOrder) {
     try {
       const { order_id, productOfOrder } = newToolProductsOfOrder;
+      const pricedProductOfOrder = await applyClientBasePrice(
+        order_id,
+        productOfOrder.tool_id,
+        'tool',
+        productOfOrder,
+        'quantity_ud',
+      );
 
       const { tool_id, quantity_ud, total, discount, final_price, pvp } =
-        productOfOrder;
+        pricedProductOfOrder;
 
       const product_of_order = await createOrderProduct(OrderToolProducts, {
         order_id,
@@ -889,9 +936,16 @@ class OrdersRepository {
   static async getUpdateRelMatProductsOfOrder(newRelMatProductsOfOrder) {
     try {
       const { order_id, productOfOrder } = newRelMatProductsOfOrder;
+      const pricedProductOfOrder = await applyClientBasePrice(
+        order_id,
+        productOfOrder.rel_mat_id,
+        'related_material',
+        productOfOrder,
+        'quantity_ud',
+      );
 
       const { rel_mat_id, quantity_ud, total, discount, final_price, pvp } =
-        productOfOrder;
+        pricedProductOfOrder;
 
       const product_of_order = await createOrderProduct(OrderRelMatProducts, {
         order_id,

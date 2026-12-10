@@ -76,6 +76,44 @@
   background: var(--cl-border, #e4e6eb);
 }
 
+/* ---------- Product category tabs ---------- */
+.cpp-tabs {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  margin-bottom: 20px;
+  border: 1px solid var(--cl-border, #e4e6eb);
+  border-radius: 10px;
+  background: #f0f2f5;
+}
+
+.cpp-tab {
+  min-height: 38px;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--cl-text-2, #565d6d);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cpp-tab.active {
+  background: #fff;
+  color: var(--cl-text, #171a1f);
+  box-shadow: 0 1px 4px rgba(20, 23, 33, 0.12);
+}
+
+.cpp-required {
+  color: var(--cl-red, #bc1212);
+}
+
+.cpp-danger-button {
+  background: var(--cl-red, #bc1212);
+}
+
 /* ---------- Toolbar ---------- */
 .cpp-toolbar {
   display: flex;

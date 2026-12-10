@@ -4,7 +4,11 @@ import { useOrderContext } from '../../../contexts/OrderContext';
 import InputField from '#components/InputField/InputField.jsx';
 import Table from '#components/Table/Table.jsx';
 import { getUpdateDryMixedProductOfOrders } from '#components/redux/actions/ordersAction.js';
-import { useDispatch } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
+import {
+  getProductVersionIds,
+  resolveBaseClientPrice,
+} from '#utils/clientProductPrice.js';
 import { useTranslation } from 'react-i18next';
 import { translateColumns } from '../../ordersI18n.js';
 import '#components/Styles/modals.css';
@@ -21,7 +25,7 @@ const AddDryMixesProductModal = React.memo(({ isOpen, toggle }) => {
     list_of_orders,
   } = useOrderContext();
 
-  const { COLUMNS_DRY_MIXED_PRODUCT, latestDryMix } =
+  const { COLUMNS_DRY_MIXED_PRODUCT, latestDryMix, dryMixesJournal } =
     useProductsTypeJournalContext();
 
   const { t } = useTranslation('orders');
@@ -31,6 +35,7 @@ const AddDryMixesProductModal = React.memo(({ isOpen, toggle }) => {
   );
 
   const dispatch = useDispatch();
+  const clientProductPrices = useSelector((state) => state.clientProductPrices);
 
   const haveProduct = useMemo(
     () => selectedProduct?.id ?? false,
@@ -40,6 +45,19 @@ const AddDryMixesProductModal = React.memo(({ isOpen, toggle }) => {
   const haveOrderClient = list_of_orders.find(
     (el) => el.article === newOrder.article,
   );
+
+  const unitPrice = useMemo(() => {
+    if (!selectedProduct?.id || !haveOrderClient?.owner) {
+      return Number(selectedProduct?.price_per_unit || 0);
+    }
+    const clientPrice = resolveBaseClientPrice(clientProductPrices, {
+      productId: selectedProduct.id,
+      productIds: getProductVersionIds(dryMixesJournal, selectedProduct.id),
+      clientId: haveOrderClient.owner,
+      productType: 'dry_mix',
+    });
+    return clientPrice ?? Number(selectedProduct.price_per_unit || 0);
+  }, [selectedProduct, haveOrderClient, clientProductPrices, dryMixesJournal]);
 
   const handlerAddProductOrder = useCallback((row) => {
     const product = latestDryMix.find((el) => el.id === row.original.id);
@@ -120,21 +138,14 @@ const AddDryMixesProductModal = React.memo(({ isOpen, toggle }) => {
     const discount = Number.isFinite(rawDiscount) ? rawDiscount : 0;
 
     const result =
-      (selectedProduct?.price_per_unit *
-        quantity_real_value *
-        Math.abs(100 - discount)) /
-      100;
+      (unitPrice * quantity_real_value * Math.abs(100 - discount)) / 100;
 
     setProductOfOrder((prev) => ({
       ...prev,
       final_price: result.toFixed(2),
     }));
     return result.toFixed(2);
-  }, [
-    selectedProduct?.price_per_unit,
-    quantity_real_value,
-    productOfOrder?.discount,
-  ]);
+  }, [unitPrice, quantity_real_value, productOfOrder?.discount]);
 
   // PVP — цена за мешок, поэтому делим на мешки, а не на вес из total
   const pvp_value = useMemo(() => {

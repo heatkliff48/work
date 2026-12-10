@@ -7,7 +7,11 @@ import {
   getUpdateDryMixedProductOfOrders,
   getUpdateToolProductOfOrders,
 } from '#components/redux/actions/ordersAction.js';
-import { useDispatch } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
+import {
+  getProductVersionIds,
+  resolveBaseClientPrice,
+} from '#utils/clientProductPrice.js';
 import { useTranslation } from 'react-i18next';
 import { translateColumns } from '../../ordersI18n.js';
 import '#components/Styles/modals.css';
@@ -24,7 +28,7 @@ const AddToolProductModal = React.memo(({ isOpen, toggle }) => {
     list_of_orders,
   } = useOrderContext();
 
-  const { COLUMNS_TOOLS_PRODUCT, latestTools } =
+  const { COLUMNS_TOOLS_PRODUCT, latestTools, tool } =
     useProductsTypeJournalContext();
 
   const { t } = useTranslation('orders');
@@ -34,6 +38,7 @@ const AddToolProductModal = React.memo(({ isOpen, toggle }) => {
   );
 
   const dispatch = useDispatch();
+  const clientProductPrices = useSelector((state) => state.clientProductPrices);
 
   const haveProduct = useMemo(
     () => selectedProduct?.id ?? false,
@@ -43,6 +48,19 @@ const AddToolProductModal = React.memo(({ isOpen, toggle }) => {
   const haveOrderClient = list_of_orders.find(
     (el) => el.article === newOrder.article,
   );
+
+  const unitPrice = useMemo(() => {
+    if (!selectedProduct?.id || !haveOrderClient?.owner) {
+      return Number(selectedProduct?.price_per_unit || 0);
+    }
+    const clientPrice = resolveBaseClientPrice(clientProductPrices, {
+      productId: selectedProduct.id,
+      productIds: getProductVersionIds(tool, selectedProduct.id),
+      clientId: haveOrderClient.owner,
+      productType: 'tool',
+    });
+    return clientPrice ?? Number(selectedProduct.price_per_unit || 0);
+  }, [selectedProduct, haveOrderClient, clientProductPrices, tool]);
 
   const handlerAddProductOrder = useCallback((row) => {
     const product = latestTools.find((el) => el.id === row.original.id);
@@ -78,21 +96,14 @@ const AddToolProductModal = React.memo(({ isOpen, toggle }) => {
     const discount = Number(productOfOrder?.discount) || 0;
 
     const result =
-      (selectedProduct?.price_per_unit *
-        productOfOrder?.quantity_ud *
-        Math.abs(100 - discount)) /
-      100;
+      (unitPrice * productOfOrder?.quantity_ud * Math.abs(100 - discount)) / 100;
 
     setProductOfOrder((prev) => ({
       ...prev,
       final_price: result.toFixed(2),
     }));
     return result.toFixed(2);
-  }, [
-    selectedProduct?.price_per_unit,
-    productOfOrder?.discount,
-    productOfOrder?.quantity_ud,
-  ]);
+  }, [unitPrice, productOfOrder?.discount, productOfOrder?.quantity_ud]);
 
   const pvp_value = useMemo(() => {
     const result = total_value > 1 ? final_price_value / total_value : 0;

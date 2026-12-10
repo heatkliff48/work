@@ -20,7 +20,7 @@ export function getProductVersionIds(products, productId) {
   return versions.length ? versions : [id];
 }
 
-const matchingRows = (rows, { productId, clientId, productIds }) => {
+const matchingRows = (rows, { productId, clientId, productIds, productType = 'block' }) => {
   const ids = new Set(
     (productIds?.length ? productIds : [productId])
       .map(Number)
@@ -28,7 +28,10 @@ const matchingRows = (rows, { productId, clientId, productIds }) => {
   );
   const client = Number(clientId);
   return (rows || []).filter(
-    (row) => ids.has(Number(row.product_id)) && Number(row.client_id) === client,
+    (row) =>
+      (row.product_type || 'block') === productType &&
+      ids.has(Number(row.product_id)) &&
+      Number(row.client_id) === client,
   );
 };
 
