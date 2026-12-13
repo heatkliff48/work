@@ -43,6 +43,7 @@ export const PAGE_ACCESS = {
 
   '/green_line_monitoring': 'green_line_monitoring',
   '/temperature_data_monitoring': 'temperature_data_monitoring',
+  '/mtrace_monitoring': 'mtrace_monitoring',
 
   '/task_board': 'TaskBoard',
 };

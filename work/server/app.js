@@ -57,6 +57,7 @@ const lotesListRouter = require('./router/loteslist.js');
 const orderToWarehouseRouter = require('./router/orderToWarehouse.js');
 const greenLineMonitoringRouter = require('./router/greenLineMonitoring.js');
 const temperatureDataMonitoringRouter = require('./router/temperatureDataMonitoring.js');
+const mTraceMonitoringRouter = require('./router/mTraceMonitoring.js');
 const clientProductPricesRouter = require('./router/clientProductPrices.js');
 
 const app = express();
@@ -175,6 +176,7 @@ app.use('/lotesList', lotesListRouter);
 app.use('/orderToWarehouse', orderToWarehouseRouter);
 app.use('/greenLineMonitoring', greenLineMonitoringRouter);
 app.use('/temperatureDataMonitoring', temperatureDataMonitoringRouter);
+app.use('/mtraceMonitoring', mTraceMonitoringRouter);
 app.use('/clientProductPrices', clientProductPricesRouter);
 
 // Обработка WebSocket соединений

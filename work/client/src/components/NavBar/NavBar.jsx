@@ -275,6 +275,18 @@ export default function NavBar() {
       },
       {
         type: 'group',
+        title: 'Production Monitoring',
+        icon: statisticsIcon,
+        children: [
+          {
+            title: 'Consumption and castings',
+            path: '/mtrace_monitoring',
+            icon: rawMatConsIcon,
+          },
+        ],
+      },
+      {
+        type: 'group',
         title: 'Green Line Monitoring',
         icon: technologyPlannerIcon,
         children: [

@@ -27,6 +27,7 @@ const PAGE_ACCESSORS = [
   { page_name: 'factura_manager', inherit: 'accounting' },
   { page_name: 'green_line_monitoring', inherit: 'recipe_products' },
   { page_name: 'temperature_data_monitoring', inherit: 'recipe_products' },
+  { page_name: 'mtrace_monitoring', inherit: 'recipe_products' },
   // кнопка Raw Materials Warehouse на главной (client/src/components/Main/Main.jsx)
   { page_name: 'main_raw_materials_warehouse_button', inherit: false },
   // замена артикула строки расхода; пока только System administrator (роль 3)

@@ -10,7 +10,8 @@
     "article_correction": "Corrección de artículo",
     "orders": "Pedidos",
     "order_card": "Ficha del pedido",
-    "aluminum_comparison": "Comparación de aluminio"
+    "aluminum_comparison": "Comparación de aluminio",
+    "mtrace_monitoring": "Consumo y coladas de mTrace"
   },
   "table": {
     "globalSearch": "Búsqueda global:",

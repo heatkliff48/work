@@ -58,6 +58,7 @@ import '#components/Styles/buttons.css';
 import TaskBoard from '#components/TaskBoard/TaskBoard.jsx';
 import GreenLineMonitoring from '#components/GreenLineMonitoring/GreenLineMonitoring.jsx';
 import TemperatureDataMonitoring from '#components/GreenLineMonitoring/TemperatureDataMonitoring.jsx';
+import MTraceMonitoring from '#components/MTraceMonitoring/MTraceMonitoring.jsx';
 
 import { getWebSocketUrl } from '#utils/getApiUrl.js';
 import useLogout from '#utils/useLogout.js';
@@ -265,6 +266,7 @@ function App() {
               path="/temperature_data_monitoring"
               element={<TemperatureDataMonitoring />}
             />
+            <Route path="/mtrace_monitoring" element={<MTraceMonitoring />} />
 
             {/* всё неизвестное — на sign-in */}
             <Route path="*" element={<Navigate to="/sign-in" />} />
