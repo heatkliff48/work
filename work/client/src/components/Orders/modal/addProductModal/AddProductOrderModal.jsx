@@ -59,6 +59,12 @@ const PRICE_PIECE_COLUMN = {
   accessor: 'price_piece',
 };
 
+const BLOCKS_PER_PALLET_COLUMN = {
+  Header: 'Blocks per pallet, pcs',
+  accessor: 'quantityBlockOnPallet',
+  sortType: 'number',
+};
+
 // Поле поштучного ввода для U-/O-block, в БД не хранится
 const QUANTITY_PIECES_FIELD = { Header: 'Quantity, pcs', accessor: 'quantity_pcs' };
 
@@ -84,6 +90,25 @@ const AddProductOrderModal = React.memo(({ isOpen, toggle }) => {
     () => translateColumns(t, COLUMNS_ORDER_PRODUCT),
     [COLUMNS_ORDER_PRODUCT, t],
   );
+  const productPickerColumns = useMemo(() => {
+    const trailingAccessors = ['placeOfProduction', 'typeOfPackaging'];
+    const trailingColumns = trailingAccessors
+      .map((accessor) => COLUMNS.find((column) => column.accessor === accessor))
+      .filter(Boolean);
+    const mainColumns = COLUMNS.filter(
+      (column) => !trailingAccessors.includes(column.accessor),
+    );
+    const palletSizeIndex = mainColumns.findIndex(
+      (column) => column.accessor === 'palletSize',
+    );
+
+    return [
+      ...mainColumns.slice(0, palletSizeIndex + 1),
+      BLOCKS_PER_PALLET_COLUMN,
+      ...mainColumns.slice(palletSizeIndex + 1),
+      ...trailingColumns,
+    ];
+  }, [COLUMNS]);
   const [pricePieceColumn, quantityPiecesField] = translateColumns(t, [
     PRICE_PIECE_COLUMN,
     QUANTITY_PIECES_FIELD,
@@ -628,7 +653,7 @@ const AddProductOrderModal = React.memo(({ isOpen, toggle }) => {
             </>
           ) : (
             <Table
-              COLUMN_DATA={COLUMNS}
+              COLUMN_DATA={productPickerColumns}
               dataOfTable={latestProducts.filter(
                 (product) => product.activeStatus === true,
               )}

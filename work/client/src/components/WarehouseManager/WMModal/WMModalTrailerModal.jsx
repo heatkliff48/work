@@ -329,8 +329,8 @@ function WMModalTrailerModal({ trailer_order }) {
       toggle={toggle}
       size="lg"
       centered
-      className="modal-auto-size"
-      contentClassName="wm-modal-card wm-modal-card--lg"
+      className="modal-auto-size wm-modal-dialog--trailer"
+      contentClassName="wm-modal-card wm-modal-card--trailer"
       backdropClassName="wm-modal-backdrop"
     >
       <ModalHeader toggle={toggle}>Plan nuevo trailer</ModalHeader>
@@ -369,93 +369,95 @@ function WMModalTrailerModal({ trailer_order }) {
           </div>
         </div>
 
-        <table className="wm-builder-table">
-          <thead>
-            <tr>
-              <th>Trailer</th>
-              <th>Fecha</th>
-              {trailer_order.map((product) => (
-                <th key={getProductKey(product)}>{product.title}</th>
-              ))}
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {trailers.map((row, rowIndex) => (
-              <tr key={row.trailer}>
-                <td>{row.trailer}</td>
-                <td>
-                  <DatePicker
-                    selected={parseDate(row.fecha)}
-                    onChange={(date) => handleDateChange(rowIndex, date)}
-                    disabled={row.isExisting}
-                    dateFormat="dd.MM.yyyy"
-                    placeholderText="DD.MM.YYYY"
-                    className="form-control"
-                    style={{ width: '100%' }}
-                  />
-                </td>
+        <div className="wm-builder-table-wrap">
+          <table className="wm-builder-table">
+            <thead>
+              <tr>
+                <th>Trailer</th>
+                <th>Fecha</th>
                 {trailer_order.map((product) => (
-                  <td key={getProductKey(product)}>
-                    <input
-                      type="number"
-                      value={row.products[getProductKey(product)] || ''}
-                      disabled={row.isExisting}
-                      onChange={(e) =>
-                        handleProductChange(
-                          rowIndex,
-                          getProductKey(product),
-                          e.target.value,
-                        )
-                      }
-                      min="0"
-                      max={getAvailableRemaining(getProductKey(product), rowIndex)}
-                      style={{ width: '64px' }}
-                    />
-                    {!row.isExisting && (
-                      <div className="wm-builder-table__hint">
-                        (rem.:{' '}
-                        {getAvailableRemaining(getProductKey(product), rowIndex)})
-                      </div>
-                    )}
-                  </td>
+                  <th key={getProductKey(product)}>{product.title}</th>
                 ))}
-                <td>
-                  {row.isExisting ? (
-                    Number(row.trailer_stage || 0) < 2 && (
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {trailers.map((row, rowIndex) => (
+                <tr key={row.trailer}>
+                  <td>{row.trailer}</td>
+                  <td>
+                    <DatePicker
+                      selected={parseDate(row.fecha)}
+                      onChange={(date) => handleDateChange(rowIndex, date)}
+                      disabled={row.isExisting}
+                      dateFormat="dd.MM.yyyy"
+                      placeholderText="DD.MM.YYYY"
+                      className="form-control"
+                      style={{ width: '100%' }}
+                    />
+                  </td>
+                  {trailer_order.map((product) => (
+                    <td key={getProductKey(product)}>
+                      <input
+                        type="number"
+                        value={row.products[getProductKey(product)] || ''}
+                        disabled={row.isExisting}
+                        onChange={(e) =>
+                          handleProductChange(
+                            rowIndex,
+                            getProductKey(product),
+                            e.target.value,
+                          )
+                        }
+                        min="0"
+                        max={getAvailableRemaining(getProductKey(product), rowIndex)}
+                        style={{ width: '64px' }}
+                      />
+                      {!row.isExisting && (
+                        <div className="wm-builder-table__hint">
+                          (rem.:{' '}
+                          {getAvailableRemaining(getProductKey(product), rowIndex)})
+                        </div>
+                      )}
+                    </td>
+                  ))}
+                  <td>
+                    {row.isExisting ? (
+                      Number(row.trailer_stage || 0) < 2 && (
+                        <button
+                          type="button"
+                          className="wm-builder-table__remove"
+                          title="Delete trailer"
+                          onClick={() => deleteSavedTrailer(row)}
+                        >
+                          <FaTimes />
+                        </button>
+                      )
+                    ) : (
                       <button
                         type="button"
                         className="wm-builder-table__remove"
-                        title="Delete trailer"
-                        onClick={() => deleteSavedTrailer(row)}
+                        title="Remove trailer"
+                        onClick={() => removeTrailerRow(rowIndex)}
                       >
                         <FaTimes />
                       </button>
-                    )
-                  ) : (
-                    <button
-                      type="button"
-                      className="wm-builder-table__remove"
-                      title="Remove trailer"
-                      onClick={() => removeTrailerRow(rowIndex)}
-                    >
-                      <FaTimes />
-                    </button>
-                  )}
+                    )}
+                  </td>
+                </tr>
+              ))}
+              <tr>
+                <td
+                  colSpan={3 + trailer_order.length}
+                  className="wm-builder-table__addrow"
+                  onClick={addTrailerRow}
+                >
+                  +
                 </td>
               </tr>
-            ))}
-            <tr>
-              <td
-                colSpan={3 + trailer_order.length}
-                className="wm-builder-table__addrow"
-                onClick={addTrailerRow}
-              >
-                +
-              </td>
-            </tr>
-          </tbody>
-        </table>
+            </tbody>
+          </table>
+        </div>
       </ModalBody>
 
       <ModalFooter>

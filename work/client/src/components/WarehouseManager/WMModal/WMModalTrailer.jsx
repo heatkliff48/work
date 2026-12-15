@@ -262,8 +262,8 @@ function WMModalTrailer({ setTrailerOrder }) {
       toggle={toggle}
       size="lg"
       centered
-      className="modal-auto-size"
-      contentClassName="wm-modal-card wm-modal-card--md"
+      className="modal-auto-size wm-modal-dialog--trailer"
+      contentClassName="wm-modal-card wm-modal-card--trailer wm-trailer-orders"
       backdropClassName="wm-modal-backdrop"
     >
       <ModalHeader toggle={toggle}>Plan nuevo trailer</ModalHeader>

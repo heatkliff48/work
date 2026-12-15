@@ -235,6 +235,24 @@
 .wm-modal-card--lg {
   max-width: 920px;
 }
+.modal-dialog.wm-modal-dialog--trailer {
+  width: calc(100% - 32px);
+  max-width: 1200px;
+}
+.wm-modal-card--trailer {
+  max-width: none;
+}
+.wm-trailer-orders .tbl-card {
+  overflow-x: auto !important;
+}
+.wm-trailer-orders .tbl-card table.tbl {
+  min-width: 900px;
+  max-width: none !important;
+}
+.wm-builder-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
 .wm-modal-card--sm {
   max-width: 520px;
 }
@@ -302,6 +320,7 @@
 /* ---------- trailer builder table (WMModalTrailerModal) ---------- */
 .wm-builder-table {
   width: 100%;
+  min-width: 720px;
   border-collapse: collapse;
   font-size: 13px;
 }

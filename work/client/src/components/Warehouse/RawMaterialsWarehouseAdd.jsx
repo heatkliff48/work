@@ -17,12 +17,7 @@ import { PALLET_TYPES, PALLET_TYPE_OPTIONS } from '#utils/palletTypes.js';
 
 // Проверка на дурака перед добавлением: на каждый вопрос нужно ответить «Да»,
 // иначе сырьё не добавляется. Ключи — confirm.questions.* в переводах
-const CONFIRM_QUESTIONS = [
-  'unloaded',
-  'waybillMatches',
-  'waybillConfirmed',
-  'dataChecked',
-];
+const CONFIRM_QUESTIONS = ['dataChecked'];
 
 // Поле с типом сырья в форме (у остальных материалов типа нет)
 const TYPE_FIELDS = {
