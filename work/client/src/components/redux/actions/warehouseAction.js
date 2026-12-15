@@ -404,9 +404,9 @@ export const changeFacturaStatusWarehouseManagerTrailer = (payload) => {
   };
 };
 
-export const deleteWarehouseManagerTrailer = (wh_trailer_id) => {
+export const deleteWarehouseManagerTrailer = (payload) => {
   return {
     type: DELETE_WAREHOUSE_MANAGER_TRAILER,
-    payload: wh_trailer_id,
+    payload,
   };
 };

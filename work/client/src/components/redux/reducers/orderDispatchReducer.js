@@ -27,8 +27,11 @@ export const orderDispatchReducer = (orderDispatch = [], action) => {
     }
 
     case NEEF_DELETE_WAREHOUSE_MANAGER_TRAILER_SOCKET: {
-      const arr = orderDispatch.filter((el) => el.orderId != payload);
-      return arr;
+      return orderDispatch.filter(
+        (item) =>
+          Number(item.orderId) !== Number(payload.orderId) ||
+          Number(item.trailer) !== Number(payload.trailer),
+      );
     }
 
     default:

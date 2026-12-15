@@ -74,9 +74,16 @@ function MTraceMonitoring() {
     setLoadedAt(null);
     setExpandedCastings(new Set());
 
+    if (!date) {
+      setError('Select a production date.');
+      setLoading(false);
+      return;
+    }
+
     try {
       const response = await api.get('/mtraceMonitoring/daily', {
         params: { date },
+        withCredentials: true,
       });
       if (requestId.current !== currentRequest) return;
       setReport(response.data);

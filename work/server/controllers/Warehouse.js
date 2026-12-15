@@ -33,6 +33,7 @@ const {
   GET_WAREHOUSE_MANAGER_TRAILER_SOCKET,
   ADD_WAREHOUSE_MANAGER_TRAILER_SOCKET,
   CHANGE_STATUS_WAREHOUSE_MANAGER_TRAILER_SOCKET,
+  DELETE_WAREHOUSE_MANAGER_TRAILER_SOCKET,
 } = require('../src/constants/event.js');
 const myEmitter = require('../src/ee.js');
 
@@ -725,18 +726,50 @@ class WarehouseController {
   }
 
   static async deleteWarehouseManagerTrailer(req, res) {
-    const { wh_trailer_id } = req.body;
+    const { orderId, trailer } = req.body;
+
     try {
-      const wh_trailer = await WarehouseService.deleteWarehouseManagerTrailer(
-        wh_trailer_id,
-      );
+      const deletion = await WarehouseService.deleteWarehouseManagerTrailer({
+        orderId,
+        trailer,
+      });
 
-      myEmitter.emit(ADD_WAREHOUSE_MANAGER_TRAILER_SOCKET, wh_trailer);
+      myEmitter.emit(DELETE_WAREHOUSE_MANAGER_TRAILER_SOCKET, {
+        orderId: deletion.orderId,
+        trailer: deletion.trailer,
+      });
 
-      return res.status(200);
+      const reserveEvents = {
+        product: GET_DELETE_PRODUCT_FROM_RESERVED_LIST_SOCKET,
+        dryMixed: GET_DELETE_DRY_MIXED_PRODUCT_FROM_RESERVED_LIST_SOCKET,
+        anchor: GET_DELETE_ANCHOR_PRODUCT_FROM_RESERVED_LIST_SOCKET,
+        tool: GET_DELETE_TOOL_PRODUCT_FROM_RESERVED_LIST_SOCKET,
+        relMat: GET_DELETE_REL_MAT_PRODUCT_FROM_RESERVED_LIST_SOCKET,
+      };
+      const warehouseEvents = {
+        product: UPDATE_WAREHOUSE_QUANTITYS_SOCKET,
+        dryMixed: UPDATE_DRY_MIXES_QUANTITYS_SOCKET,
+        anchor: UPDATE_ANCHOR_QUANTITYS_SOCKET,
+        tool: UPDATE_TOOL_QUANTITYS_SOCKET,
+        relMat: UPDATE_REL_MAT_QUANTITYS_SOCKET,
+      };
+
+      for (const [type, ids] of Object.entries(deletion.deletedReserveIds)) {
+        for (const id of ids) {
+          myEmitter.emit(reserveEvents[type], { id });
+        }
+      }
+
+      for (const [type, updates] of Object.entries(deletion.warehouseUpdates)) {
+        for (const update of updates) {
+          myEmitter.emit(warehouseEvents[type], { isArray: false, ...update });
+        }
+      }
+
+      return res.status(200).json(deletion);
     } catch (error) {
       console.log('>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>', error);
-      return ErrorUtils.catchError(error);
+      return ErrorUtils.catchError(res, error);
     }
   }
 }

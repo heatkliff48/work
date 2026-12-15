@@ -394,6 +394,11 @@ const ProjectContextProvider = ({ children }) => {
 
   const WAREHOUSE_MANAGER_TRAILER_TABLE = [
     {
+      Header: 'Order ID',
+      accessor: 'order_id',
+      sortType: 'number',
+    },
+    {
       Header: 'Order number',
       accessor: 'orders_article',
     },

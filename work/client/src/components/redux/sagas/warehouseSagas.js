@@ -81,7 +81,6 @@ import {
   DELETE_REL_MAT_PRODUCT_FROM_RESERVED_LIST_SOCKET,
   DELETE_TOOL_PRODUCT_FROM_RESERVED_LIST_SOCKET,
   DRY_MIXES_QUANTITYS_SOCKET,
-  NEEF_DELETE_WAREHOUSE_MANAGER_TRAILER_SOCKET,
   NEW_ANCHOR_PRODUCT_FROM_RESERVED_LIST_SOCKET,
   NEW_DRY_MIXED_PRODUCT_FROM_RESERVED_LIST_SOCKET,
   NEW_LIST_OF_ORDERED_PRODUCTION_OEM_SOCKET,
@@ -658,13 +657,10 @@ const changeFacturaStatusWarehouseManagerTrailer = (payload) => {
     });
 };
 
-const deleteWarehouseManagerTrailer = (wh_trailer_id) => {
-  console.log('wh_trailer_id warehouseSagas.js line 614', wh_trailer_id);
+const deleteWarehouseManagerTrailer = (payload) => {
   return url
     .delete('/warehouse/order_dispatch/delete', {
-      data: {
-        wh_trailer_id,
-      },
+      data: payload,
     })
     .then((res) => {
       return res.data;
@@ -1207,10 +1203,7 @@ function* deleteWarehouseManagerTrailerWatcher(action) {
   try {
     yield call(deleteWarehouseManagerTrailer, action.payload);
   } catch (err) {
-    yield put({
-      type: NEEF_DELETE_WAREHOUSE_MANAGER_TRAILER_SOCKET,
-      payload: [],
-    });
+    // Error is already shown; keep the current dispatch plan.
   }
 }
 

@@ -1,4 +1,4 @@
-const { where } = require('sequelize');
+const { Op } = require('sequelize');
 const {
   AutoclaveCalendares,
   Warehouses,
@@ -21,7 +21,7 @@ const {
   OrderDispatches,
   sequelize,
 } = require('../db/models');
-const { NotFound, Conflict } = require('../utils/Errors.js');
+const { NotFound, Conflict, BadRequest } = require('../utils/Errors.js');
 
 const MODELS_BY_TYPE = {
   product: Warehouses,
@@ -1574,15 +1574,130 @@ class WarehouseRepository {
     }
   }
 
-  static async deleteWarehouseManagerTrailer(order_id) {
-    try {
-      await OrderDispatches.destroy({ where: { orderId: order_id } });
+  static async deleteWarehouseManagerTrailer({ orderId, trailer }) {
+    const parsedOrderId = Number(orderId);
+    const parsedTrailer = Number(trailer);
 
-      return order_id;
-    } catch (error) {
-      console.log('>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>', error);
-      return error;
+    if (!Number.isInteger(parsedOrderId) || parsedOrderId <= 0) {
+      throw new BadRequest('Valid orderId is required');
     }
+
+    if (!Number.isInteger(parsedTrailer) || parsedTrailer <= 0) {
+      throw new BadRequest('Valid trailer is required');
+    }
+
+    return sequelize.transaction(async (transaction) => {
+      const dispatches = await OrderDispatches.findAll({
+        where: { orderId: parsedOrderId, trailer: parsedTrailer },
+        transaction,
+        lock: transaction.LOCK.UPDATE,
+      });
+
+      if (dispatches.length === 0) {
+        throw new NotFound(
+          `Order dispatch trailer ${parsedTrailer} for order ${parsedOrderId} not found`,
+        );
+      }
+
+      if (dispatches.some((dispatch) => Number(dispatch.trailer_stage || 0) >= 2)) {
+        throw new Conflict('Loaded or shipped order dispatches cannot be deleted');
+      }
+
+      const dispatchIds = dispatches.map((dispatch) => dispatch.id);
+      const reservationModels = [
+        {
+          type: 'product',
+          reservedModel: ReservedProducts,
+          warehouseModel: Warehouses,
+        },
+        {
+          type: 'dryMixed',
+          reservedModel: ReservedDryMixes,
+          warehouseModel: DryMixesWarehouse,
+        },
+        {
+          type: 'anchor',
+          reservedModel: ReservedAnchors,
+          warehouseModel: AnchorsWarehouse,
+        },
+        {
+          type: 'tool',
+          reservedModel: ReservedTools,
+          warehouseModel: ToolsWarehouse,
+        },
+        {
+          type: 'relMat',
+          reservedModel: ReservedRelatedMaterials,
+          warehouseModel: RelatedMaterialsWarehouse,
+        },
+      ];
+      const deletedReserveIds = {};
+      const warehouseUpdates = {};
+
+      for (const { type, reservedModel, warehouseModel } of reservationModels) {
+        const reserves = await reservedModel.findAll({
+          where: { order_dispatch_id: { [Op.in]: dispatchIds } },
+          transaction,
+          lock: transaction.LOCK.UPDATE,
+        });
+
+        deletedReserveIds[type] = reserves.map((reserve) => reserve.id);
+        warehouseUpdates[type] = [];
+
+        const quantityByWarehouse = reserves.reduce((quantities, reserve) => {
+          const warehouseId = Number(reserve.warehouse_id);
+          const quantity = Number(reserve.quantity || 0);
+          quantities.set(warehouseId, (quantities.get(warehouseId) || 0) + quantity);
+          return quantities;
+        }, new Map());
+
+        for (const [warehouseId, quantity] of quantityByWarehouse) {
+          const warehouse = await warehouseModel.findByPk(warehouseId, {
+            transaction,
+            lock: transaction.LOCK.UPDATE,
+          });
+
+          if (!warehouse) {
+            throw new NotFound(`Warehouse entry ${warehouseId} not found`);
+          }
+
+          const updatedWarehouse = {
+            warehouse_id: warehouseId,
+            total_quantity: Number(warehouse.total_quantity || 0) + quantity,
+            ordered_quantity: Number(warehouse.ordered_quantity || 0) + quantity,
+          };
+
+          await warehouseModel.update(
+            {
+              total_quantity: updatedWarehouse.total_quantity,
+              ordered_quantity: updatedWarehouse.ordered_quantity,
+            },
+            { where: { id: warehouseId }, transaction },
+          );
+
+          warehouseUpdates[type].push(updatedWarehouse);
+        }
+
+        if (reserves.length > 0) {
+          await reservedModel.destroy({
+            where: { id: { [Op.in]: deletedReserveIds[type] } },
+            transaction,
+          });
+        }
+      }
+
+      await OrderDispatches.destroy({
+        where: { id: { [Op.in]: dispatchIds } },
+        transaction,
+      });
+
+      return {
+        orderId: parsedOrderId,
+        trailer: parsedTrailer,
+        deletedReserveIds,
+        warehouseUpdates,
+      };
+    });
   }
 }
 

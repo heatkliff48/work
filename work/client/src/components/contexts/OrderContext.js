@@ -20,6 +20,11 @@ const OrderContext = createContext();
 const OrderContextProvider = ({ children }) => {
   const COLUMNS_ORDERS = [
     {
+      Header: 'Order ID',
+      accessor: 'id',
+      sortType: 'number',
+    },
+    {
       Header: 'Order number',
       accessor: 'article',
       disableSortBy: true,

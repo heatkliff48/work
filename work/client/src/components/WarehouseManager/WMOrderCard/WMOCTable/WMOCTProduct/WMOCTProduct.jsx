@@ -1,6 +1,8 @@
 import { useModalContext } from '#components/contexts/ModalContext.js';
 import { useWarehouseContext } from '#components/contexts/WarehouseContext.js';
 import { useOrderContext } from '#components/contexts/OrderContext.js';
+import { useProductsContext } from '#components/contexts/ProductContext.js';
+import { useProductsTypeJournalContext } from '#components/contexts/ProductsTypeJournalContext.js';
 import { Fragment } from 'react';
 import { useLineDescription } from '../../useLineDescription.js';
 import '../../../warehouseManagerView.css';
@@ -19,7 +21,22 @@ const WMOCTProduct = ({
   onDownloadAlbaran,
 }) => {
   const { wmoctProduct, order_dispatch_data } = useWarehouseContext();
-  const { list_of_orders } = useOrderContext();
+  const {
+    list_of_orders,
+    productsOfOrders,
+    dryMixedProductsOfOrders,
+    anchorProductsOfOrders,
+    toolProductsOfOrders,
+  } = useOrderContext();
+  const { latestProducts, productVersions } = useProductsContext();
+  const {
+    dryMixesJournal,
+    latestDryMix,
+    anchor,
+    latestAnchors,
+    tool,
+    latestTools,
+  } = useProductsTypeJournalContext();
   const {
     wmoctModal,
     setWmoctModal,
@@ -27,6 +44,63 @@ const WMOCTProduct = ({
     setWmoctPdfAddDataModal,
   } = useModalContext();
   const getDescription = useLineDescription();
+
+  const getUnitsPerPallet = (product) => {
+    let orderLines;
+    let productIdKey;
+    let catalogVersions;
+    let latestCatalog;
+    let unitsField;
+
+    switch (product.product_type) {
+      case 'product':
+        orderLines = productsOfOrders;
+        productIdKey = 'product_id';
+        catalogVersions = productVersions;
+        latestCatalog = latestProducts;
+        unitsField = 'quantityBlockOnPallet';
+        break;
+      case 'dryMixed':
+        orderLines = dryMixedProductsOfOrders;
+        productIdKey = 'dry_mixed_id';
+        catalogVersions = dryMixesJournal;
+        latestCatalog = latestDryMix;
+        unitsField = 'units_per_pallet';
+        break;
+      case 'anchor':
+        orderLines = anchorProductsOfOrders;
+        productIdKey = 'anchor_id';
+        catalogVersions = anchor;
+        latestCatalog = latestAnchors;
+        unitsField = 'pieces_per_unit';
+        break;
+      case 'tool':
+        orderLines = toolProductsOfOrders;
+        productIdKey = 'tool_id';
+        catalogVersions = tool;
+        latestCatalog = latestTools;
+        unitsField = 'units_per_pallet';
+        break;
+      default:
+        return 1;
+    }
+
+    const orderLine = (orderLines || []).find(
+      (line) => Number(line.id) === Number(product.orders_products_id),
+    );
+    const catalog =
+      (catalogVersions || []).find(
+        (item) => Number(item.id) === Number(orderLine?.[productIdKey]),
+      ) ||
+      (latestCatalog || []).find((item) => item.article === product.article);
+
+    return Number(catalog?.[unitsField]) || 1;
+  };
+
+  const toPieces = (product, quantity) =>
+    product.product_type === 'tool'
+      ? Number(quantity || 0)
+      : Number(quantity || 0) * getUnitsPerPallet(product);
 
   const isSaveButtonVisible = () => {
     if (!Array.isArray(wmoctProduct) || wmoctProduct.length === 0) {
@@ -97,9 +171,13 @@ const WMOCTProduct = ({
             <tr>
               <th>Product article</th>
               <th>Description</th>
+              <th>Qty per pallet, pcs</th>
               <th>Qty total, pallet</th>
+              <th>Qty total, pcs</th>
               <th>Qty shipped, pallet</th>
+              <th>Qty shipped, pcs</th>
               <th>Qty remaining, pallet</th>
+              <th>Qty remaining, pcs</th>
               <th>Batch ID</th>
               <th>Qty in batch, pallet</th>
               <th>Controls</th>
@@ -113,9 +191,13 @@ const WMOCTProduct = ({
                 <tr>
                   <td className="wm-mono">{product.article}</td>
                   <td>{getDescription(product)}</td>
+                  <td>{getUnitsPerPallet(product)}</td>
                   <td>{product.qty_total}</td>
+                  <td>{toPieces(product, product.qty_total)}</td>
                   <td>{product.shipped}</td>
+                  <td>{toPieces(product, product.shipped)}</td>
                   <td>{product.qty_rem}</td>
+                  <td>{toPieces(product, product.qty_rem)}</td>
                   {haveBatches(productIndex) ? (
                     <>
                       <td className="wm-mono">{product.batches[0]?.batchId}</td>
@@ -166,11 +248,7 @@ const WMOCTProduct = ({
                 {/* Дополнительные строки для батчей */}
                 {product.batches?.slice(1).map((batch, batchIndex) => (
                   <tr key={`${product.order_dispatch_id}__${batch.warehouseId}`}>
-                    <td></td>
-                    <td></td>
-                    <td></td>
-                    <td></td>
-                    <td></td>
+                    <td colSpan={9}></td>
                     <td className="wm-mono">{batch.batchId}</td>
                     <td>{batch.remainingInBatch}</td>
                     <td>
@@ -196,11 +274,7 @@ const WMOCTProduct = ({
                 ))}
                 {haveBatches(productIndex) && !isLoaded ? (
                   <tr>
-                    <td></td>
-                    <td></td>
-                    <td></td>
-                    <td></td>
-                    <td></td>
+                    <td colSpan={9}></td>
                     <td>
                       <button
                         className="wm-add-batch-btn"

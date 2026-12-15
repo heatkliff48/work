@@ -192,7 +192,7 @@ const WMOrderCard = React.memo(() => {
     <div className="wm-card-page">
       <div className="wm-card-page__head">
         <h4 className="wm-card-page__title wm-mono">
-          Order number: {orderCartData?.article}
+          Order ID: {orderCartData?.id} · Order number: {orderCartData?.article}
           {orderCartData?.description && (
             <span
               style={{

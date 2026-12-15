@@ -116,7 +116,13 @@ function WMModalTrailer({ setTrailerOrder }) {
         const remaining_quantity_of_pallets =
           order_products + order_dry_mixes + order_anchors + order_tools;
 
-        if (remaining_quantity_of_pallets <= 0) {
+        const hasRemovableDispatch = (order_dispatch_data || []).some(
+          (item) =>
+            Number(item.orderId) === Number(id) &&
+            Number(item.trailer_stage || 0) < 2,
+        );
+
+        if (remaining_quantity_of_pallets <= 0 && !hasRemovableDispatch) {
           return acc;
         }
 
@@ -125,6 +131,7 @@ function WMModalTrailer({ setTrailerOrder }) {
         );
 
         const obj = {
+          order_id: id,
           orders_article: order.article,
           description: order.description,
           projects_name: del_adr?.project_name,

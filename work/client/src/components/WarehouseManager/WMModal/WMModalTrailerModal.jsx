@@ -2,7 +2,10 @@ import { useProjectContext } from '#components/contexts/Context.js';
 import { useModalContext } from '#components/contexts/ModalContext.js';
 import { useOrderContext } from '#components/contexts/OrderContext.js';
 import { useWarehouseContext } from '#components/contexts/WarehouseContext.js';
-import { addNewWarehouseManagerTrailer } from '#components/redux/actions/warehouseAction.js';
+import {
+  addNewWarehouseManagerTrailer,
+  deleteWarehouseManagerTrailer,
+} from '#components/redux/actions/warehouseAction.js';
 import { useCallback, useEffect, useState } from 'react';
 import DatePicker from 'react-datepicker';
 import { FaTimes } from 'react-icons/fa';
@@ -62,6 +65,7 @@ function WMModalTrailerModal({ trailer_order }) {
           products: {},
           isExisting: true,
           orderId: Number(dispatchItem.orderId),
+          trailer_stage: Number(dispatchItem.trailer_stage || 0),
         };
       }
 
@@ -199,6 +203,21 @@ function WMModalTrailerModal({ trailer_order }) {
         row.isExisting ? row : { ...row, trailer: ++next },
       );
     });
+  };
+
+  const deleteSavedTrailer = (row) => {
+    const confirmed = window.confirm(
+      `Delete trailer ${row.trailer}? Its reserved products will be returned to the warehouse.`,
+    );
+
+    if (!confirmed) return;
+
+    dispatch(
+      deleteWarehouseManagerTrailer({
+        orderId: row.orderId,
+        trailer: row.trailer,
+      }),
+    );
   };
 
   const getProductTotal = (productKey) => {
@@ -402,7 +421,18 @@ function WMModalTrailerModal({ trailer_order }) {
                   </td>
                 ))}
                 <td>
-                  {!row.isExisting && (
+                  {row.isExisting ? (
+                    Number(row.trailer_stage || 0) < 2 && (
+                      <button
+                        type="button"
+                        className="wm-builder-table__remove"
+                        title="Delete trailer"
+                        onClick={() => deleteSavedTrailer(row)}
+                      >
+                        <FaTimes />
+                      </button>
+                    )
+                  ) : (
                     <button
                       type="button"
                       className="wm-builder-table__remove"

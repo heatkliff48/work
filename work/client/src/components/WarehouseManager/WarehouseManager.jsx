@@ -1,7 +1,7 @@
 import { useProjectContext } from '#components/contexts/Context.js';
 import { useOrderContext } from '#components/contexts/OrderContext.js';
 import Table from '../Table/Table';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import WMOrderCard from './WMOrderCard/WMOrderCard';
 import { useWarehouseContext } from '#components/contexts/WarehouseContext.js';
 import { useModalContext } from '#components/contexts/ModalContext.js';
@@ -13,6 +13,7 @@ import {
   getListOfRelMatReservedProducts,
   getListOfReservedProducts,
   getListOfToolReservedProducts,
+  deleteWarehouseManagerTrailer,
 } from '#components/redux/actions/warehouseAction.js';
 import {
   getAnchorProductsOfOrders,
@@ -33,6 +34,7 @@ import './warehouseManagerView.css';
 import WMModalTrailer from './WMModal/WMModalTrailer';
 import WMModalTrailerModal from './WMModal/WMModalTrailerModal';
 import { useNavigate } from 'react-router-dom';
+import { FaTimes } from 'react-icons/fa';
 
 // Row tint by trailer_stage (0-4). The stage value itself is never shown as
 // text/label anywhere — only used to color the row background.
@@ -66,6 +68,49 @@ function WarehouseManager() {
 
   const dispatch = useDispatch();
   const navigate = useNavigate();
+
+  const trailerTableColumns = useMemo(
+    () => [
+      ...WAREHOUSE_MANAGER_TRAILER_TABLE,
+      {
+        Header: '',
+        id: 'dispatch_actions',
+        disableSortBy: true,
+        Cell: ({ row }) => {
+          const trailerData = row.original;
+
+          if (Number(trailerData.trailer_stage || 0) >= 2) return null;
+
+          return (
+            <button
+              type="button"
+              className="wm-builder-table__remove"
+              title="Delete trailer"
+              onClick={(event) => {
+                event.stopPropagation();
+
+                const confirmed = window.confirm(
+                  `Delete trailer ${trailerData.trailer} for order ${trailerData.orders_article}? Its reserved products will be returned to the warehouse.`,
+                );
+
+                if (!confirmed) return;
+
+                dispatch(
+                  deleteWarehouseManagerTrailer({
+                    orderId: trailerData.order_id,
+                    trailer: trailerData.trailer,
+                  }),
+                );
+              }}
+            >
+              <FaTimes />
+            </button>
+          );
+        },
+      },
+    ],
+    [WAREHOUSE_MANAGER_TRAILER_TABLE],
+  );
 
   useEffect(() => {
     setWmoctPdfModal(false);
@@ -197,7 +242,7 @@ function WarehouseManager() {
     <>
       <div className="wm-page">
         <Table
-          COLUMN_DATA={WAREHOUSE_MANAGER_TRAILER_TABLE}
+          COLUMN_DATA={trailerTableColumns}
           dataOfTable={warehouseMdata}
           // userAccess={userAccess}
           onClickButton={() => {}}

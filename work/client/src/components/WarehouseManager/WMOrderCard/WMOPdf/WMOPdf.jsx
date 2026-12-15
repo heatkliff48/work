@@ -148,6 +148,7 @@ const WMOPdf = ({ orderCartData, toggle, reprint }) => {
       cif: owner?.cif_vat ?? '',
       telefono: contactInfo?.phone_number_mobile ?? '',
       pedido: orderArticle ?? '',
+      pedidoId: orderCartData?.id ?? '',
       referencia: albaranInfo?.referencia ?? '',
     };
 
@@ -216,6 +217,7 @@ const WMOPdf = ({ orderCartData, toggle, reprint }) => {
       doc.text(`TELÉFONO: ${pdfData?.cliente.telefono}`, 10, yPosition + 24);
       doc.text(`S/REFERENCIA: ${pdfData?.cliente?.referencia}`, 10, yPosition + 30);
       doc.text(`PEDIDO Nº: ${pdfData?.cliente.pedido}`, 10, yPosition + 36);
+      doc.text(`ID PEDIDO: ${pdfData?.cliente.pedidoId}`, 10, yPosition + 42);
 
       doc.setFont(undefined, `bold`);
       doc.text(`ALBARAN DE SALIDA `, 140, yPosition);
@@ -223,7 +225,7 @@ const WMOPdf = ({ orderCartData, toggle, reprint }) => {
       doc.text(`Nº ALBARAN: ${pdfData?.num}`, 140, yPosition + 6);
       doc.text(`FECHA: ${pdfData?.formattedDate}`, 140, yPosition + 20);
 
-      yPosition += 50;
+      yPosition += 56;
 
       doc.setFont(undefined, `bold`);
       doc.text(`LUGAR DE ENTREGA`, 10, yPosition);
