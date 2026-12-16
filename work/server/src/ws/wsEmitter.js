@@ -20,6 +20,7 @@ const {
   GET_DELETE_PRODUCT_OF_ORDER_SOCKET,
   GET_DELETE_PRODUCT_FROM_RESERVED_LIST_SOCKET,
   UPDATE_REMAINING_STOCK_SOCKET,
+  UPDATE_WAREHOUSE_PACKAGING_SOCKET,
   UPDATE_STATUS_OF_ORDER_SOCKET,
   ADD_NEW_WAREHOUSE_SOCKET,
   DELETE_WAREHOUSE_SOCKET,
@@ -669,6 +670,17 @@ function registerWsEmitter(map) {
         JSON.stringify({
           type: ADD_NEW_WAREHOUSE_SOCKET,
           payload: new_warehouse,
+        }),
+      );
+    }
+  });
+
+  myEmitter.on(UPDATE_WAREHOUSE_PACKAGING_SOCKET, (warehouse) => {
+    for (let [id, userConnect] of map) {
+      userConnect.send(
+        JSON.stringify({
+          type: UPDATE_WAREHOUSE_PACKAGING_SOCKET,
+          payload: warehouse,
         }),
       );
     }

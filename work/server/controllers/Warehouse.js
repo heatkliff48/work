@@ -4,6 +4,7 @@ const WarehouseService = require('../services/Warehouse.js');
 const {
   GET_DELETE_PRODUCT_FROM_RESERVED_LIST_SOCKET,
   UPDATE_REMAINING_STOCK_SOCKET,
+  UPDATE_WAREHOUSE_PACKAGING_SOCKET,
   ADD_NEW_WAREHOUSE_SOCKET,
   DELETE_WAREHOUSE_SOCKET,
   GET_NEW_PRODUCT_FROM_RESERVED_LIST_SOCKET,
@@ -215,6 +216,22 @@ class WarehouseController {
       });
       myEmitter.emit(UPDATE_REMAINING_STOCK_SOCKET, updatedCake);
       return res.status(200).json(updatedCake);
+    } catch (err) {
+      return ErrorUtils.catchError(res, err);
+    }
+  }
+
+  static async updateWarehousePackaging(req, res) {
+    const { warehouse_id, product_article } = req.body;
+
+    try {
+      const updated = await WarehouseService.updateWarehousePackaging({
+        warehouse_id,
+        product_article,
+      });
+
+      myEmitter.emit(UPDATE_WAREHOUSE_PACKAGING_SOCKET, updated);
+      return res.status(200).json(updated);
     } catch (err) {
       return ErrorUtils.catchError(res, err);
     }

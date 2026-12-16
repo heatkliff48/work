@@ -9,6 +9,24 @@ import { useEffect, useMemo, useState } from 'react';
 import { Button, Modal, ModalHeader, ModalBody, ModalFooter } from 'reactstrap';
 import '../warehouseManagerView.css';
 
+const DELIVERY_COST_COLUMNS = [
+  {
+    Header: 'Transport cost indicated separately',
+    accessor: 'delivery_explicit',
+    sortType: 'number',
+  },
+  {
+    Header: 'Transport cost included in the price',
+    accessor: 'delivery_absorbed',
+    sortType: 'number',
+  },
+  {
+    Header: 'Total transport cost',
+    accessor: 'delivery_total',
+    sortType: 'number',
+  },
+];
+
 function WMModalTrailer({ setTrailerOrder }) {
   const { productVersions } = useProductsContext();
   const { order_dispatch_data, normalizeProductType } = useWarehouseContext();
@@ -34,18 +52,20 @@ function WMModalTrailer({ setTrailerOrder }) {
   const [warehouse_trailer_data, setWarehouseTrailerData] = useState([]);
 
   // The order number alone doesn't say which order it is: its description
-  // follows it
-  const trailerOrderColumns = useMemo(
-    () =>
-      WAREHOUSE_MANAGER_TRAILER_TABLE.some((c) => c.accessor === 'description')
-        ? WAREHOUSE_MANAGER_TRAILER_TABLE
-        : [
-            WAREHOUSE_MANAGER_TRAILER_TABLE[0],
-            { Header: 'Description', accessor: 'description' },
-            ...WAREHOUSE_MANAGER_TRAILER_TABLE.slice(1),
-          ],
-    [WAREHOUSE_MANAGER_TRAILER_TABLE],
-  );
+  // follows it. Delivery costs stay on this modal only.
+  const trailerOrderColumns = useMemo(() => {
+    const base = WAREHOUSE_MANAGER_TRAILER_TABLE.some(
+      (c) => c.accessor === 'description',
+    )
+      ? WAREHOUSE_MANAGER_TRAILER_TABLE
+      : [
+          WAREHOUSE_MANAGER_TRAILER_TABLE[0],
+          { Header: 'Description', accessor: 'description' },
+          ...WAREHOUSE_MANAGER_TRAILER_TABLE.slice(1),
+        ];
+
+    return [...base, ...DELIVERY_COST_COLUMNS];
+  }, [WAREHOUSE_MANAGER_TRAILER_TABLE]);
 
   const toggle = () => {
     setwmmodalTrailer(!wmmodalTrailer);
@@ -130,6 +150,9 @@ function WMModalTrailer({ setTrailerOrder }) {
           (del) => del?.id == order?.del_adr_id,
         );
 
+        const deliveryExplicit = Number(order.delivery) || 0;
+        const deliveryAbsorbed = Number(order.delivery_m2) || 0;
+
         const obj = {
           order_id: id,
           orders_article: order.article,
@@ -137,6 +160,10 @@ function WMModalTrailer({ setTrailerOrder }) {
           projects_name: del_adr?.project_name,
           fecha: order?.shipping_date,
           orders_products: remaining_quantity_of_pallets,
+          delivery_explicit: deliveryExplicit,
+          delivery_absorbed: deliveryAbsorbed,
+          delivery_total:
+            Math.round((deliveryExplicit + deliveryAbsorbed) * 100) / 100,
         };
 
         acc.push(obj);

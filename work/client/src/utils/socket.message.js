@@ -26,6 +26,7 @@ import {
   repairProductSocket,
   updateRelatedMaterialsJournalSocket,
   updateRemainingStockSocket,
+  updateWarehousePackagingSocket,
   updateRolesActiveSocket,
   updateRolesSocket,
   updInChargeOrderSocket,
@@ -207,6 +208,7 @@ import {
   UPDATE_PRODUCT_OF_ORDER_SOCKET,
   UPDATE_PRODUCT_SOCKET,
   UPDATE_REMAINING_STOCK_SOCKET,
+  UPDATE_WAREHOUSE_PACKAGING_SOCKET,
   UPDATE_ROLE_ACTIVE_SOCKET,
   UPDATE_ROLE_SOCKET,
   UPDATE_STATUS_OF_ORDER_SOCKET,
@@ -685,6 +687,10 @@ export const createSocketOnMessage = (dispatch) => (event) => {
 
     case UPDATE_REMAINING_STOCK_SOCKET:
       dispatch(updateRemainingStockSocket(payload));
+      break;
+
+    case UPDATE_WAREHOUSE_PACKAGING_SOCKET:
+      dispatch(updateWarehousePackagingSocket(payload));
       break;
 
     case UPDATE_WAREHOUSE_QUANTITYS_SOCKET:

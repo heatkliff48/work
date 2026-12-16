@@ -3,12 +3,14 @@ import {
   NEW_WAREHOUSE_SOCKET,
   NEED_DELETE_WAREHOUSE_SOCKET,
   REMAINING_STOCK_SOCKET,
+  WAREHOUSE_PACKAGING_SOCKET,
   WAREHOUSE_QUANTITYS_SOCKET,
 } from '../types/socketTypes/socket';
 import {
   ALL_WAREHOUSE,
   RAW_MATERIALS_WAREHOUSE,
   REMAINING_STOCK,
+  WAREHOUSE_PACKAGING,
   UPDATE_RAW_MATERIALS_WAREHOUSE,
   WAREHOSE_QUANTITYS,
 } from '../types/warehouseTypes';
@@ -44,6 +46,15 @@ export const warehouseReducer = (warehouse = [], action) => {
       } else {
         return payload.wh_data?.product ?? payload?.wh_data ?? payload;
       }
+    }
+
+    case WAREHOUSE_PACKAGING:
+    case WAREHOUSE_PACKAGING_SOCKET: {
+      if (!payload?.id) return warehouse;
+
+      return warehouse.map((el) =>
+        el.id == payload.id ? { ...el, product_article: payload.product_article } : el,
+      );
     }
 
     case REMAINING_STOCK:

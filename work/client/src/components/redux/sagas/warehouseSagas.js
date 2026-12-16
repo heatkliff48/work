@@ -17,6 +17,8 @@ import {
   NEW_WAREHOUSE,
   REMAINING_STOCK,
   UPDATE_REMAINING_STOCK,
+  UPDATE_WAREHOUSE_PACKAGING,
+  WAREHOUSE_PACKAGING,
   LIST_OF_ORDERED_PRODUCTION_OEM,
   GET_LIST_OF_ORDERED_PRODUCTION_OEM,
   ADD_NEW_ORDERED_PRODUCTION_OEM,
@@ -139,6 +141,18 @@ const deleteWarehouse = (warehouse_id) => {
         warehouse_id,
       },
     })
+    .then((res) => {
+      return res.data;
+    })
+    .catch((err) => {
+      showMessage(errorToText(err), 'error');
+      throw err;
+    });
+};
+
+const updateWarehousePackaging = (packaging) => {
+  return url
+    .post('/warehouse/upd/packaging', packaging)
     .then((res) => {
       return res.data;
     })
@@ -698,6 +712,15 @@ function* deleteWarehouseWatcher(action) {
   }
 }
 
+function* updateWarehousePackagingWatcher(action) {
+  try {
+    const updated = yield call(updateWarehousePackaging, action.payload);
+    yield put({ type: WAREHOUSE_PACKAGING, payload: updated });
+  } catch (err) {
+    yield put({ type: WAREHOUSE_PACKAGING, payload: null });
+  }
+}
+
 function* updRemainingStockWatcher(action) {
   try {
     const { payload } = action;
@@ -1213,6 +1236,7 @@ function* warehouseWatcher() {
   yield takeLatest(DELETE_WAREHOUSE, deleteWarehouseWatcher);
 
   yield takeLatest(UPDATE_REMAINING_STOCK, updRemainingStockWatcher);
+  yield takeLatest(UPDATE_WAREHOUSE_PACKAGING, updateWarehousePackagingWatcher);
   yield takeLatest(UPDATE_WAREHOSE_QUANTITYS, updateWhQuantitysWatcher);
   yield takeLatest(
     UPDATE_DRY_MIXED_WAREHOSE_QUANTITYS,
