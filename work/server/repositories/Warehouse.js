@@ -13,6 +13,7 @@ const {
   ReservedRelatedMaterials,
   ListOfOrderedProductions,
   ListOfOrderedProductionOEMs,
+  Products,
   OrdersProducts,
   OrderDryMixedProducts,
   OrderAnchorProducts,
@@ -269,6 +270,69 @@ class WarehouseRepository {
       console.log('>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>.error', error);
       return error;
     }
+  }
+
+  static async latestProductByArticle(article) {
+    if (!article) return null;
+
+    return Products.findOne({
+      where: { article },
+      order: [['version', 'DESC']],
+      raw: true,
+    });
+  }
+
+  // Packaging swap keeps the physical block: form, density, dimensions, certificate.
+  static samePhysicalBlock(current, target) {
+    if (!current || !target) return false;
+    if (!String(current.article || '').startsWith('T.')) return false;
+    if (!String(target.article || '').startsWith('T.')) return false;
+
+    const sameMeasure = (a, b) => Number(a) === Number(b);
+
+    return (
+      current.form === target.form &&
+      current.certificate === target.certificate &&
+      sameMeasure(current.density, target.density) &&
+      sameMeasure(current.width, target.width) &&
+      sameMeasure(current.lengths, target.lengths) &&
+      sameMeasure(current.height, target.height)
+    );
+  }
+
+  static async updateWarehousePackaging({ warehouse_id, product_article }) {
+    const warehouse = await Warehouses.findByPk(warehouse_id);
+
+    if (!warehouse) {
+      throw new NotFound(`Warehouse entry ${warehouse_id} not found`);
+    }
+
+    if (!product_article) {
+      throw new BadRequest('Product article is required');
+    }
+
+    if (warehouse.product_article === product_article) {
+      return warehouse.get({ plain: true });
+    }
+
+    const [current, target] = await Promise.all([
+      this.latestProductByArticle(warehouse.product_article),
+      this.latestProductByArticle(product_article),
+    ]);
+
+    if (!target) {
+      throw new BadRequest(`Product ${product_article} not found`);
+    }
+
+    if (!this.samePhysicalBlock(current, target)) {
+      throw new BadRequest(
+        'Packaging must match the block density, dimensions and certificate',
+      );
+    }
+
+    await warehouse.update({ product_article });
+
+    return warehouse.get({ plain: true });
   }
 
   static async updateRemainingStock(upd_rem_srock) {

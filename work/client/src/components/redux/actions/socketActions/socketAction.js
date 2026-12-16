@@ -14,6 +14,7 @@ import {
   NEW_WAREHOUSE_SOCKET,
   NEED_DELETE_WAREHOUSE_SOCKET,
   REMAINING_STOCK_SOCKET,
+  WAREHOUSE_PACKAGING_SOCKET,
   NEW_MATERIAL_PLAN_SOCKET,
   STATUS_OF_ORDER_SOCKET,
   UPD_PRODUCT_SOCKET,
@@ -565,6 +566,13 @@ export const updateRemainingStockSocket = (upd_rem_srock) => {
   return {
     type: REMAINING_STOCK_SOCKET,
     payload: upd_rem_srock,
+  };
+};
+
+export const updateWarehousePackagingSocket = (warehouse) => {
+  return {
+    type: WAREHOUSE_PACKAGING_SOCKET,
+    payload: warehouse,
   };
 };
 

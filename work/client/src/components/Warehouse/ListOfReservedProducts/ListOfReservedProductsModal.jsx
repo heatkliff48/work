@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Modal, ModalHeader, ModalBody, Button, Table } from 'reactstrap';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
@@ -9,7 +9,13 @@ import {
   deleteReservedProducts,
   deleteWarehouse,
   updateRemainingStock,
+  updateWarehousePackaging,
 } from '#components/redux/actions/warehouseAction.js';
+import {
+  findBlockPackagings,
+  packageOptionLabel,
+  packagingLabel,
+} from '#components/Orders/modal/packagingUtils.js';
 import { useProductsContext } from '#components/contexts/ProductContext.js';
 import { useModalContext } from '#components/contexts/ModalContext.js';
 import FilesMain from '#components/FileUpload/Warehouse/FilesMain.jsx';
@@ -40,6 +46,7 @@ const ListOfReservedProductsModal = React.memo(({ isOpen, toggle }) => {
   const { latestProducts } = useProductsContext();
 
   const [currentListOfResProd, setCurrentListOfResProd] = useState();
+  const [packagingSelectKey, setPackagingSelectKey] = useState(0);
 
   const navigate = useNavigate();
   const dispatch = useDispatch();
@@ -47,6 +54,18 @@ const ListOfReservedProductsModal = React.memo(({ isOpen, toggle }) => {
   const curr_warehouse = warehouse_data.find(
     (wh) => wh.id === warehouseInfoCurIdModal,
   );
+
+  const currentProduct = latestProducts?.find(
+    (el) => el.article === curr_warehouse?.product_article,
+  );
+
+  const packagingOptions = useMemo(
+    () => findBlockPackagings(currentProduct, latestProducts),
+    [currentProduct, latestProducts],
+  );
+
+  const canChangePackaging =
+    userAccess?.canWrite && packagingOptions.length > 1;
 
   const getWarehouse = () => {
     const product = latestProducts.find(
@@ -151,6 +170,29 @@ const ListOfReservedProductsModal = React.memo(({ isOpen, toggle }) => {
     }
   }, [user, roles]);
 
+  const handlePackagingChange = (event) => {
+    const nextArticle = event.target.value;
+    setPackagingSelectKey((key) => key + 1);
+
+    if (!nextArticle || nextArticle === curr_warehouse.product_article) return;
+
+    const next = packagingOptions.find((card) => card.article === nextArticle);
+    const label = next ? packagingLabel(next) : nextArticle;
+    const confirmed = window.confirm(
+      `Change packaging to ${nextArticle}${label ? ` (${label})` : ''}?\n` +
+        'Pallet quantities stay the same.',
+    );
+
+    if (!confirmed) return;
+
+    dispatch(
+      updateWarehousePackaging({
+        warehouse_id: curr_warehouse.id,
+        product_article: nextArticle,
+      }),
+    );
+  };
+
   if (!curr_warehouse) return null;
 
   return (
@@ -162,7 +204,7 @@ const ListOfReservedProductsModal = React.memo(({ isOpen, toggle }) => {
           warehouse={getWarehouse()}
         />
       )}
-      <Modal isOpen={isOpen} toggle={toggle}>
+      <Modal isOpen={isOpen} toggle={toggle} size="lg">
         <ModalHeader className="styledModalHeader" toggle={toggle}>
           <span>{curr_warehouse.article}</span>
         </ModalHeader>
@@ -178,6 +220,26 @@ const ListOfReservedProductsModal = React.memo(({ isOpen, toggle }) => {
           <div className="warehouseInfo">
             <span>Location: {curr_warehouse.warehouse_loc}</span>
           </div>
+          {currentProduct?.article?.startsWith('T.') && (
+            <div className="warehouseInfo warehousePackaging">
+              <span>Packaging</span>
+              {canChangePackaging ? (
+                <select
+                  key={packagingSelectKey}
+                  value={curr_warehouse.product_article}
+                  onChange={handlePackagingChange}
+                >
+                  {packagingOptions.map((variant) => (
+                    <option key={variant.id} value={variant.article}>
+                      {packageOptionLabel(variant)}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <span>{packagingLabel(currentProduct) || currentProduct.article}</span>
+              )}
+            </div>
+          )}
           {/* {userAccess?.canWrite && (
             <Button
               style={{ marginBottom: '10px' }}

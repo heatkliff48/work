@@ -75,6 +75,13 @@ class WarehouseService {
     return;
   }
 
+  static async updateWarehousePackaging({ warehouse_id, product_article }) {
+    return WarehouseRepository.updateWarehousePackaging({
+      warehouse_id,
+      product_article,
+    });
+  }
+
   static async updateRemainingStock({ upd_rem_srock }) {
     const updatedCake = await WarehouseRepository.updateRemainingStock(
       upd_rem_srock,

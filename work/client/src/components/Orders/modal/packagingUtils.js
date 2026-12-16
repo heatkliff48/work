@@ -65,6 +65,30 @@ export const orderProductType = (article = '') =>
 export const isSameBlockOtherPackaging = (a = '', b = '') =>
   withoutPackaging(a) === withoutPackaging(b);
 
+const sameMeasure = (a, b) => Number(a) === Number(b);
+
+// Same physical block: form, density, dimensions and certificate. Packaging
+// (place, type, pallet size, rows) is what may differ between these cards.
+export const isSamePhysicalBlock = (a, b) =>
+  !!a &&
+  !!b &&
+  a.form === b.form &&
+  a.certificate === b.certificate &&
+  sameMeasure(a.density, b.density) &&
+  sameMeasure(a.width, b.width) &&
+  sameMeasure(a.lengths, b.lengths) &&
+  sameMeasure(a.height, b.height);
+
+// Latest catalog cards of the same block, including its own packaging.
+// Empty unless the card is a block (`T.…`).
+export const findBlockPackagings = (product, catalog) => {
+  if (!product?.article?.startsWith('T.')) return [];
+  return (catalog || []).filter(
+    (card) =>
+      card?.article?.startsWith('T.') && isSamePhysicalBlock(product, card),
+  );
+};
+
 // Catalog entry a block order line points at, and every package the same block
 // is available in (the line's own package included, so the list doubles as the
 // options of a "ship as" selector).

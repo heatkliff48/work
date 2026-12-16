@@ -6,6 +6,7 @@ import {
   GET_ALL_WAREHOUSE,
   GET_LIST_OF_RESERVED_PRODUCTS,
   UPDATE_REMAINING_STOCK,
+  UPDATE_WAREHOUSE_PACKAGING,
   GET_LIST_OF_ORDERED_PRODUCTION,
   ADD_NEW_ORDERED_PRODUCTION,
   GET_LIST_OF_ORDERED_PRODUCTION_OEM,
@@ -71,6 +72,13 @@ export const updateRemainingStock = (upd_rem_srock) => {
   return {
     type: UPDATE_REMAINING_STOCK,
     payload: upd_rem_srock,
+  };
+};
+
+export const updateWarehousePackaging = (packaging) => {
+  return {
+    type: UPDATE_WAREHOUSE_PACKAGING,
+    payload: packaging,
   };
 };
 
