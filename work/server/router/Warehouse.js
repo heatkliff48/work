@@ -4,6 +4,11 @@ const WarehouseController = require('../controllers/Warehouse');
 const router = Router();
 
 router.get('/', WarehouseController.getAllWarehouse);
+router.get('/reservations/check', WarehouseController.checkReservations);
+router.get(
+  '/packaging-availability',
+  WarehouseController.getPackagingAvailability,
+);
 router.get('/reserved/product', WarehouseController.getListOfReservedProducts);
 router.get(
   '/reserved/drymix',

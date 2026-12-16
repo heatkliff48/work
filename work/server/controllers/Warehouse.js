@@ -49,6 +49,24 @@ class WarehouseController {
     }
   }
 
+  static async checkReservations(req, res) {
+    try {
+      const result = await WarehouseService.checkReservations();
+      return res.status(200).json(result);
+    } catch (err) {
+      return ErrorUtils.catchError(res, err);
+    }
+  }
+
+  static async getPackagingAvailability(req, res) {
+    try {
+      const result = await WarehouseService.getPackagingAvailability();
+      return res.status(200).json(result);
+    } catch (err) {
+      return ErrorUtils.catchError(res, err);
+    }
+  }
+
   static async getListOfOrderedProduction(req, res) {
     try {
       const orderedProduction = await WarehouseService.getListOfOrderedProduction();

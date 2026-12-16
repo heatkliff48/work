@@ -20,9 +20,14 @@ const {
   OrderToolProducts,
   OrderRelMatProducts,
   OrderDispatches,
+  Orders,
   sequelize,
 } = require('../db/models');
 const { NotFound, Conflict, BadRequest } = require('../utils/Errors.js');
+const {
+  buildPackagingAvailability,
+  buildReservationCheck,
+} = require('../utils/warehouseAnalysis.js');
 
 const MODELS_BY_TYPE = {
   product: Warehouses,
@@ -53,6 +58,131 @@ class WarehouseRepository {
       console.log('>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>.error', error);
       return error;
     }
+  }
+
+  static async checkReservations() {
+    const [
+      orders,
+      orderDispatches,
+      products,
+      productsOfOrders,
+      dryMixedProductsOfOrders,
+      anchorProductsOfOrders,
+      toolProductsOfOrders,
+      relMatProductsOfOrders,
+      reservedProducts,
+      reservedDryMixes,
+      reservedAnchors,
+      reservedTools,
+      reservedRelatedMaterials,
+      warehouses,
+      dryMixesWarehouses,
+      anchorsWarehouses,
+      toolsWarehouses,
+      relatedMaterialsWarehouses,
+    ] = await Promise.all([
+      Orders.findAll({ raw: true }),
+      OrderDispatches.findAll({ raw: true }),
+      Products.findAll({ raw: true }),
+      OrdersProducts.findAll({ raw: true }),
+      OrderDryMixedProducts.findAll({ raw: true }),
+      OrderAnchorProducts.findAll({ raw: true }),
+      OrderToolProducts.findAll({ raw: true }),
+      OrderRelMatProducts.findAll({ raw: true }),
+      ReservedProducts.findAll({
+        raw: true,
+        attributes: [
+          'id',
+          'warehouse_id',
+          'orders_products_id',
+          'quantity',
+          'order_dispatch_id',
+        ],
+      }),
+      ReservedDryMixes.findAll({ raw: true }),
+      ReservedAnchors.findAll({ raw: true }),
+      ReservedTools.findAll({ raw: true }),
+      ReservedRelatedMaterials.findAll({ raw: true }),
+      Warehouses.findAll({ raw: true }),
+      DryMixesWarehouse.findAll({ raw: true }),
+      AnchorsWarehouse.findAll({ raw: true }),
+      ToolsWarehouse.findAll({ raw: true }),
+      RelatedMaterialsWarehouse.findAll({ raw: true }),
+    ]);
+
+    return buildReservationCheck({
+      orders,
+      orderDispatches,
+      products,
+      types: {
+        product: {
+          reservations: reservedProducts,
+          orderProducts: productsOfOrders,
+          warehouses,
+          quantityField: 'quantity_palet',
+        },
+        dryMixed: {
+          reservations: reservedDryMixes,
+          orderProducts: dryMixedProductsOfOrders,
+          warehouses: dryMixesWarehouses,
+          quantityField: 'quantity_palet_dry',
+        },
+        anchor: {
+          reservations: reservedAnchors,
+          orderProducts: anchorProductsOfOrders,
+          warehouses: anchorsWarehouses,
+          quantityField: 'quantity_palet_anchor',
+        },
+        tool: {
+          reservations: reservedTools,
+          orderProducts: toolProductsOfOrders,
+          warehouses: toolsWarehouses,
+          quantityField: 'quantity_ud',
+        },
+        relMat: {
+          reservations: reservedRelatedMaterials,
+          orderProducts: relMatProductsOfOrders,
+          warehouses: relatedMaterialsWarehouses,
+          quantityField: 'quantity_ud',
+        },
+      },
+    });
+  }
+
+  static async getPackagingAvailability() {
+    const [
+      orders,
+      orderProducts,
+      orderDispatches,
+      products,
+      warehouses,
+      reservations,
+    ] = await Promise.all([
+      Orders.findAll({ raw: true }),
+      OrdersProducts.findAll({ raw: true }),
+      OrderDispatches.findAll({ raw: true }),
+      Products.findAll({ raw: true }),
+      Warehouses.findAll({ raw: true }),
+      ReservedProducts.findAll({
+        raw: true,
+        attributes: [
+          'id',
+          'warehouse_id',
+          'orders_products_id',
+          'quantity',
+          'order_dispatch_id',
+        ],
+      }),
+    ]);
+
+    return buildPackagingAvailability({
+      orders,
+      orderProducts,
+      orderDispatches,
+      products,
+      warehouses,
+      reservations,
+    });
   }
 
   static async getAutoclaveCalendar() {
