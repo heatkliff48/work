@@ -1,8 +1,9 @@
 import Button from 'react-bootstrap/Button';
-import Modal from 'react-bootstrap/Modal';
 import React, { useCallback, useState, useMemo } from 'react';
+import DatePicker from 'react-datepicker';
 import Select from 'react-select';
-import Container from 'react-bootstrap/Container';
+import { ModalBody } from 'reactstrap';
+import 'react-datepicker/dist/react-datepicker.css';
 import InputField from '#components/InputField/InputField.jsx';
 import Table from '#components/Table/Table.jsx';
 import { useDispatch } from 'react-redux';
@@ -14,8 +15,46 @@ import {
   addNewRelatedMaterialsWarehouse,
   addNewToolsWarehouse,
 } from '#components/redux/actions/productsTypeWarehouseAction.js';
-import '#components/Styles/modals.css';
 import { updateRelatedMaterialsBackorder } from '#components/redux/actions/relatedMaterialsBackorderListAction.js';
+import OrderAddProductModalShell from '#components/Orders/modal/addProductModal/OrderAddProductModalShell.jsx';
+
+const formatEuropeanDate = (date) => {
+  if (!date || isNaN(date.getTime())) return '';
+  const day = String(date.getDate()).padStart(2, '0');
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const year = date.getFullYear();
+  return `${day}.${month}.${year}`;
+};
+
+const parseEuropeanDate = (dateStr) => {
+  if (!dateStr) return null;
+  const value = String(dateStr).trim();
+
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    const [year, month, day] = value.split('-').map(Number);
+    const date = new Date(year, month - 1, day);
+    return isNaN(date.getTime()) ? null : date;
+  }
+
+  const parts = value.split(/[./]/);
+  if (parts.length !== 3) return null;
+
+  const day = parseInt(parts[0], 10);
+  const month = parseInt(parts[1], 10) - 1;
+  const year = parseInt(parts[2], 10);
+  const date = new Date(year, month, day);
+
+  if (
+    isNaN(date.getTime()) ||
+    date.getDate() !== day ||
+    date.getMonth() !== month ||
+    date.getFullYear() !== year
+  ) {
+    return null;
+  }
+
+  return date;
+};
 
 function ProductsTypeWarehouseModal(props) {
   const {
@@ -168,6 +207,22 @@ function ProductsTypeWarehouseModal(props) {
   const onSubmitForm = async (e) => {
     e.preventDefault();
 
+    if (props.target == 1) {
+      const productionDate = String(warehouseData.production_date || '').trim();
+      const batchId = String(warehouseData.batch_id || '').trim();
+      const expiryDate = String(warehouseData.expiry_date || '').trim();
+
+      if (!productionDate || !batchId || !expiryDate) {
+        alert('Fill in production date, batch ID and expiry date');
+        return;
+      }
+
+      if (!parseEuropeanDate(productionDate) || !parseEuropeanDate(expiryDate)) {
+        alert('Use day.month.year for production date and expiry date');
+        return;
+      }
+    }
+
     const { product_article, total_quantity } = warehouseData;
 
     const free_quantity_remaining = total_quantity;
@@ -273,133 +328,160 @@ function ProductsTypeWarehouseModal(props) {
     props.onHide();
   };
 
+  const closeHandler = () => {
+    setWarehouseData({});
+    props.onHide();
+  };
+
   return (
-    <div>
-      <Modal
-        {...props}
-        size="lg"
-        aria-labelledby="contained-modal-title-vcenter"
-        centered
-        dialogClassName="modal-products-table"
-        scrollable={true}
-      >
-        <Modal.Header closeButton>
-          <Modal.Title id="contained-modal-title-vcenter">
-            {haveProduct ? (
-              <p>Fill in the remaining parameters</p>
-            ) : (
-              <p>Select {props.title}</p>
-            )}
-          </Modal.Title>
-        </Modal.Header>
-        <Modal.Body>
-          <Container>
-            <form
-              id="addAuxilaryModal"
-              className="w-full max-w-sm"
-              onSubmit={(e) => {
-                onSubmitForm(e);
-              }}
-            >
-              {haveProduct ? (
-                <>
-                  {COLUMNS_WAREHOUSE_AUX.map((el) => {
-                    if (
-                      el.accessor === 'article' ||
-                      el.accessor === 'product_article'
-                    )
-                      return (
-                        <>
-                          <Modal.Body>{el.Header}:</Modal.Body>
-                          <input
-                            type="text"
-                            id={el.accessor}
-                            name={el.accessor}
-                            value={warehouseData[el.accessor] || ''}
-                            key={el.id}
-                            readOnly
-                          />
-                        </>
-                      );
-                    if (
-                      el.accessor === 'free_quantity_remaining' ||
-                      el.accessor === 'ordered_quantity'
-                    )
-                      return null;
-                    if (el.accessor === 'warehouse_loc')
-                      return (
-                        <>
-                          <Modal.Body>{el.Header}:</Modal.Body>
-                          <Select
-                            defaultValue={getSelectedOption(el.accessor)}
-                            onChange={(v) => {
-                              handleSelectChange(v);
-                            }}
-                            options={warehouseLocOpt}
-                            key={el.id}
-                          />
-                        </>
-                      );
-
-                    if (el.accessor === 'type')
-                      return (
-                        <>
-                          <Modal.Body>{el.Header}:</Modal.Body>
-                          <Select
-                            defaultValue={getSelectedTypeOption(el.accessor)}
-                            onChange={(v) => {
-                              handleSelectTypeChange(v);
-                            }}
-                            options={type_select}
-                            key={el.id}
-                          />
-                        </>
-                      );
-                    return (
-                      <InputField
-                        key={el.id}
-                        el={el}
-                        inputValue={warehouseData}
-                        inputValueChange={handleWareHouseInput}
-                      />
-                    );
-                  })}
-                </>
-              ) : (
-                <>
-                  <Table
-                    COLUMN_DATA={
-                      props.target == 1
-                        ? COLUMNS_DRY_MIXED_PRODUCT
-                        : props.target == 2
-                        ? COLUMNS_RELATED_MATERIALS_JOURNAL
-                        : props.target == 3
-                        ? COLUMNS_ANCHOR_PRODUCT
-                        : COLUMNS_TOOLS_PRODUCT
-                    }
-                    dataOfTable={latestProductsType}
-                    // userAccess={userAccess}
-                    onClickButton={() => {}}
-                    buttonText={''}
-                    tableName={props.title}
-                    handleRowClick={(row) => {
-                      handlerAddProductWarehouse(row);
-                    }}
-                  />
-                </>
-              )}
-            </form>
-          </Container>
-        </Modal.Body>
-        <Modal.Footer>
-          <Button form="addAuxilaryModal" type="submit">
+    <OrderAddProductModalShell
+      isOpen={props.show}
+      onClose={closeHandler}
+      title={
+        haveProduct
+          ? 'Fill in the remaining parameters'
+          : `Select ${props.title}`
+      }
+      wide={!haveProduct}
+      footer={
+        haveProduct ? (
+          <button
+            type="submit"
+            form="addAuxilaryModal"
+            className="ord-btn ord-btn--primary"
+          >
             Add {props.title}
-          </Button>
+          </button>
+        ) : null
+      }
+    >
+      {haveProduct ? (
+        <form
+          id="addAuxilaryModal"
+          className="ord-product-fields"
+          onSubmit={onSubmitForm}
+        >
+          {COLUMNS_WAREHOUSE_AUX.map((el) => {
+            if (el.accessor === 'article' || el.accessor === 'product_article')
+              return (
+                <React.Fragment key={el.accessor}>
+                  <ModalBody>{el.Header}:</ModalBody>
+                  <input
+                    type="text"
+                    id={el.accessor}
+                    name={el.accessor}
+                    value={warehouseData[el.accessor] || ''}
+                    readOnly
+                  />
+                </React.Fragment>
+              );
+            if (
+              el.accessor === 'free_quantity_remaining' ||
+              el.accessor === 'ordered_quantity'
+            )
+              return null;
+            if (el.accessor === 'warehouse_loc')
+              return (
+                <div className="item_topic" key={el.accessor}>
+                  <ModalBody>{el.Header}:</ModalBody>
+                  <Select
+                    defaultValue={getSelectedOption(el.accessor)}
+                    onChange={(v) => {
+                      handleSelectChange(v);
+                    }}
+                    options={warehouseLocOpt}
+                  />
+                </div>
+              );
 
-          <Button onClick={props.onHide}>Close</Button>
-        </Modal.Footer>
-      </Modal>
-    </div>
+            if (el.accessor === 'type')
+              return (
+                <div className="item_topic" key={el.accessor}>
+                  <ModalBody>{el.Header}:</ModalBody>
+                  <Select
+                    defaultValue={getSelectedTypeOption(el.accessor)}
+                    onChange={(v) => {
+                      handleSelectTypeChange(v);
+                    }}
+                    options={type_select}
+                  />
+                </div>
+              );
+            return (
+              <InputField
+                key={el.id}
+                el={el}
+                inputValue={warehouseData}
+                inputValueChange={handleWareHouseInput}
+              />
+            );
+          })}
+          {props.target == 1 && (
+            <>
+              <ModalBody>Production date:</ModalBody>
+              <DatePicker
+                id="production_date"
+                selected={parseEuropeanDate(warehouseData.production_date)}
+                onChange={(date) =>
+                  setWarehouseData((prev) => ({
+                    ...prev,
+                    production_date: formatEuropeanDate(date),
+                  }))
+                }
+                dateFormat="dd.MM.yyyy"
+                placeholderText="DD.MM.YYYY"
+                required
+                portalId="root"
+              />
+              <ModalBody>Batch ID:</ModalBody>
+              <input
+                type="text"
+                id="batch_id"
+                name="batch_id"
+                value={warehouseData.batch_id || ''}
+                onChange={handleWareHouseInput}
+                required
+              />
+              <ModalBody>Expiry date:</ModalBody>
+              <DatePicker
+                id="expiry_date"
+                selected={parseEuropeanDate(warehouseData.expiry_date)}
+                onChange={(date) =>
+                  setWarehouseData((prev) => ({
+                    ...prev,
+                    expiry_date: formatEuropeanDate(date),
+                  }))
+                }
+                dateFormat="dd.MM.yyyy"
+                placeholderText="DD.MM.YYYY"
+                required
+                portalId="root"
+              />
+            </>
+          )}
+        </form>
+      ) : (
+        <Table
+          COLUMN_DATA={
+            props.target == 1
+              ? COLUMNS_DRY_MIXED_PRODUCT
+              : props.target == 2
+              ? COLUMNS_RELATED_MATERIALS_JOURNAL
+              : props.target == 3
+              ? COLUMNS_ANCHOR_PRODUCT
+              : COLUMNS_TOOLS_PRODUCT
+          }
+          dataOfTable={latestProductsType}
+          // userAccess={userAccess}
+          onClickButton={() => {}}
+          buttonText={''}
+          tableName={'Products'}
+          handleRowClick={(row) => {
+            handlerAddProductWarehouse(row);
+          }}
+        />
+      )}
+    </OrderAddProductModalShell>
   );
 }
 

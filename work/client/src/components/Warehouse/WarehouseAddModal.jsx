@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { Modal, ModalHeader, ModalBody, ModalFooter } from 'reactstrap';
+import { ModalBody } from 'reactstrap';
 import { useDispatch } from 'react-redux';
 import InputField from '#components/InputField/InputField.jsx';
 import Table from '#components/Table/Table.jsx';
@@ -10,6 +10,7 @@ import {
 } from '#components/redux/actions/warehouseAction.js';
 import { useProductsContext } from '#components/contexts/ProductContext.js';
 import { useWarehouseContext } from '#components/contexts/WarehouseContext.js';
+import OrderAddProductModalShell from '#components/Orders/modal/addProductModal/OrderAddProductModalShell.jsx';
 
 const WarehouseAddModal = React.memo(
   ({ isOpen, toggle, COLUMNS_WAREHOUSE }) => {
@@ -216,17 +217,31 @@ const WarehouseAddModal = React.memo(
       toggle();
     };
 
+    const closeHandler = () => {
+      setWarehouseData({});
+      toggle();
+    };
+
     return (
-      <div>
-        <Modal isOpen={isOpen} toggle={toggle}>
-          <ModalHeader toggle={toggle}>
-            {haveProduct ? (
-              <p>Fill in the remaining parameters</p>
-            ) : (
-              <p>Select product</p>
-            )}
-          </ModalHeader>
-          <ModalBody>
+      <OrderAddProductModalShell
+        isOpen={isOpen}
+        onClose={closeHandler}
+        title={
+          haveProduct ? 'Fill in the remaining parameters' : 'Select product'
+        }
+        wide={!haveProduct}
+        footer={
+          haveProduct ? (
+            <button
+              type="button"
+              className="ord-btn ord-btn--primary"
+              onClick={addProductOrder}
+            >
+              Add product
+            </button>
+          ) : null
+        }
+      >
             {haveProduct ? (
               <>
                 {COLUMNS_WAREHOUSE_ADD_MODAL.map((el) => {
@@ -245,17 +260,16 @@ const WarehouseAddModal = React.memo(
                     el.accessor === 'product_article'
                   )
                     return (
-                      <>
+                      <React.Fragment key={el.accessor}>
                         <ModalBody>{el.Header}:</ModalBody>
                         <input
                           type="text"
                           id={el.accessor}
                           name={el.accessor}
                           value={warehouseData[el.accessor] || ''}
-                          key={el.id}
                           readOnly
                         />
-                      </>
+                      </React.Fragment>
                     );
                   if (
                     el.accessor === 'free_quantity_remaining' ||
@@ -264,7 +278,7 @@ const WarehouseAddModal = React.memo(
                     return null;
                   if (el.accessor === 'warehouse_loc')
                     return (
-                      <>
+                      <div className="item_topic" key={el.accessor}>
                         <ModalBody>{el.Header}:</ModalBody>
                         <Select
                           defaultValue={getSelectedOption(el.accessor)}
@@ -272,9 +286,8 @@ const WarehouseAddModal = React.memo(
                             handleSelectChange(v);
                           }}
                           options={warehouseLocOpt}
-                          key={el.id}
                         />
-                      </>
+                      </div>
                     );
 
                   // if (el.accessor === 'type')
@@ -309,19 +322,14 @@ const WarehouseAddModal = React.memo(
                   // userAccess={userAccess}
                   onClickButton={() => {}}
                   buttonText={''}
-                  tableName={'Orders'}
+                  tableName={'Products'}
                   handleRowClick={(row) => {
                     handlerAddProductWarehouse(row);
                   }}
                 />
               </>
             )}
-          </ModalBody>
-          <ModalFooter>
-            <button onClick={addProductOrder}>Add product</button>
-          </ModalFooter>
-        </Modal>
-      </div>
+      </OrderAddProductModalShell>
     );
   },
 );

@@ -8,7 +8,6 @@ import {
 } from '#components/redux/actions/warehouseAction.js';
 import { useCallback, useEffect, useState } from 'react';
 import DatePicker from 'react-datepicker';
-import { FaTimes } from 'react-icons/fa';
 import { useDispatch } from 'react-redux';
 import { Button, Modal, ModalBody, ModalFooter, ModalHeader } from 'reactstrap';
 import '../warehouseManagerView.css';
@@ -383,7 +382,7 @@ function WMModalTrailerModal({ trailer_order }) {
                     {product.title}, {getQuantityUnit(product)}
                   </th>
                 ))}
-                <th />
+                <th>Remove trailer</th>
               </tr>
             </thead>
             <tbody>
@@ -435,7 +434,7 @@ function WMModalTrailerModal({ trailer_order }) {
                           title="Delete trailer"
                           onClick={() => deleteSavedTrailer(row)}
                         >
-                          <FaTimes />
+                          Remove
                         </button>
                       )
                     ) : (
@@ -445,7 +444,7 @@ function WMModalTrailerModal({ trailer_order }) {
                         title="Remove trailer"
                         onClick={() => removeTrailerRow(rowIndex)}
                       >
-                        <FaTimes />
+                        Remove
                       </button>
                     )}
                   </td>
