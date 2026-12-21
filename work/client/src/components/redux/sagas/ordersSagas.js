@@ -87,6 +87,7 @@ import { getApiUrl } from '#utils/getApiUrl.js';
 import { REQUEST_TIMEOUT } from '#utils/requestTimeout.js';
 import { ensureSocketConnected } from '#utils/WebSockeetClient.js';
 import { createClientRequestId, getArticleDate } from '#utils/orderRequest.js';
+import { reservePendingWarehouseStock } from '#components/Warehouse/analysis/warehouseAnalysisApi.js';
 
 const url = axios.create({
   baseURL: getApiUrl(),
@@ -995,6 +996,17 @@ function* updateStatusOfOrderWorker(action) {
     const { payload } = action;
     const status = yield call(updateStatusOfOrder, payload);
     yield put({ type: STATUS_OF_ORDER, payload: status });
+
+    if (payload.reserve_pending && Number(payload.status) === 6) {
+      try {
+        yield call(reservePendingWarehouseStock, { order_id: payload.order_id });
+      } catch (err) {
+        showMessage(
+          errorToText(err, 'Order status changed, but stock reservation failed'),
+          'error',
+        );
+      }
+    }
   } catch (err) {
     yield put({ type: STATUS_OF_ORDER, payload: [] });
   }

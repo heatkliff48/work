@@ -839,8 +839,257 @@ function buildPackagingAvailability({
   };
 }
 
+function buildPendingReservationPlan({
+  orders,
+  orderProducts,
+  products,
+  warehouses,
+  reservations,
+  orderedProduction,
+}) {
+  const pendingOrders = (orders || []).filter(
+    (order) => Number(order.status) === 6,
+  );
+  const orderById = new Map(
+    pendingOrders.map((order) => [Number(order.id), order]),
+  );
+  const productById = new Map(
+    (products || []).map((product) => [Number(product.id), product]),
+  );
+  const backorderByKey = new Map();
+  for (const backorder of orderedProduction || []) {
+    const key = `${backorder.order_article}:${backorder.product_article}`;
+    if (!backorderByKey.has(key)) backorderByKey.set(key, backorder);
+  }
+
+  const activeReservations = (reservations || []).filter(
+    (reservation) => reservation.order_dispatch_id == null,
+  );
+  const reservedByOrderProduct = new Map();
+  const activeReservedByOrderProduct = new Map();
+  const activeReservedByWarehouse = new Map();
+  const activeReservationByPair = new Map();
+
+  const addQuantity = (map, key, quantity) => {
+    map.set(key, (map.get(key) || 0) + number(quantity));
+  };
+
+  for (const reservation of reservations || []) {
+    addQuantity(
+      reservedByOrderProduct,
+      Number(reservation.orders_products_id),
+      reservation.quantity,
+    );
+  }
+
+  for (const reservation of activeReservations) {
+    const orderProductId = Number(reservation.orders_products_id);
+    const warehouseId = Number(reservation.warehouse_id);
+    addQuantity(activeReservedByOrderProduct, orderProductId, reservation.quantity);
+    addQuantity(activeReservedByWarehouse, warehouseId, reservation.quantity);
+
+    const key = `${warehouseId}:${orderProductId}`;
+    if (!activeReservationByPair.has(key)) {
+      activeReservationByPair.set(key, reservation);
+    }
+  }
+
+  const warehouseStates = (warehouses || [])
+    .filter((warehouse) => warehouse.type === 'OK')
+    .map((warehouse) => {
+      const totalQuantity = Math.max(number(warehouse.total_quantity), 0);
+      const activeReserved = activeReservedByWarehouse.get(Number(warehouse.id)) || 0;
+      return {
+        ...warehouse,
+        totalQuantity,
+        activeReserved,
+        remainingPallets: Math.max(totalQuantity - activeReserved, 0),
+        allocatedPallets: 0,
+      };
+    });
+  const warehousesByArticle = new Map();
+  for (const warehouse of warehouseStates) {
+    const article = warehouse.product_article;
+    if (!warehousesByArticle.has(article)) warehousesByArticle.set(article, []);
+    warehousesByArticle.get(article).push(warehouse);
+  }
+  for (const stocks of warehousesByArticle.values()) {
+    stocks.sort((a, b) => number(a.id) - number(b.id));
+  }
+
+  const lines = [];
+  const skipped = { oemLines: 0, missingProducts: 0 };
+  for (const orderProduct of orderProducts || []) {
+    const order = orderById.get(Number(orderProduct.order_id));
+    if (!order) continue;
+
+    const product = productById.get(Number(orderProduct.product_id));
+    if (!product) {
+      skipped.missingProducts += 1;
+      continue;
+    }
+    if (product.placeOfProduction !== 'Spain') {
+      skipped.oemLines += 1;
+      continue;
+    }
+
+    const orderedPallets = ceil(
+      number(orderProduct.quantity_palet) - number(orderProduct.quantity_liberated),
+    );
+    if (orderedPallets <= 0) continue;
+
+    const reservedBefore = reservedByOrderProduct.get(Number(orderProduct.id)) || 0;
+    const activeReservedBefore =
+      activeReservedByOrderProduct.get(Number(orderProduct.id)) || 0;
+    const neededPallets = ceil(orderedPallets - reservedBefore);
+    const backorder = backorderByKey.get(`${order.article}:${product.article}`);
+
+    lines.push({
+      orderId: order.id,
+      orderArticle: order.article,
+      shippingDate: order.shipping_date || '',
+      orderProductId: orderProduct.id,
+      productArticle: product.article,
+      orderedPallets,
+      reservedBefore: round2(reservedBefore),
+      activeReservedBefore: round2(activeReservedBefore),
+      neededPallets,
+      availablePallets: 0,
+      allocatedPallets: 0,
+      remainingPallets: neededPallets,
+      quantityInWarehouse: Math.min(activeReservedBefore, orderedPallets),
+      coverageStatus: neededPallets > 0 ? 'unavailable' : 'already_reserved',
+      allocations: [],
+      backorderId: backorder?.id || null,
+      backorderQuantity: orderedPallets,
+    });
+  }
+
+  lines.sort(compareLines);
+
+  for (const line of lines) {
+    let remaining = line.neededPallets;
+    const stocks = warehousesByArticle.get(line.productArticle) || [];
+    line.availablePallets = stocks.reduce(
+      (sum, stock) =>
+        sum + Math.max(0, Math.floor(stock.remainingPallets + EPSILON)),
+      0,
+    );
+
+    for (const stock of stocks) {
+      if (remaining <= 0) break;
+      const available = Math.max(0, Math.floor(stock.remainingPallets + EPSILON));
+      const allocated = Math.min(available, remaining);
+      if (allocated <= 0) continue;
+
+      const existing = activeReservationByPair.get(
+        `${Number(stock.id)}:${Number(line.orderProductId)}`,
+      );
+      stock.remainingPallets -= allocated;
+      stock.allocatedPallets += allocated;
+      line.allocatedPallets += allocated;
+      line.allocations.push({
+        warehouseId: stock.id,
+        warehouseArticle: stock.article,
+        orderProductId: line.orderProductId,
+        quantity: allocated,
+        existingReservationId: existing?.id || null,
+        existingReservationQuantity: number(existing?.quantity),
+      });
+      remaining -= allocated;
+    }
+
+    line.remainingPallets = Math.max(remaining, 0);
+    line.quantityInWarehouse = Math.min(
+      line.activeReservedBefore + line.allocatedPallets,
+      line.orderedPallets,
+    );
+    if (line.remainingPallets <= 0) {
+      line.coverageStatus =
+        line.allocatedPallets > 0 ? 'reserved' : 'already_reserved';
+    } else if (line.allocatedPallets > 0) {
+      line.coverageStatus = 'partial';
+    }
+  }
+
+  const pendingArticles = new Set(lines.map((line) => line.productArticle));
+  const operations = {
+    reservations: lines.flatMap((line) => line.allocations),
+    warehouses: warehouseStates
+      .filter((warehouse) => {
+        if (!pendingArticles.has(warehouse.product_article)) return false;
+        const freeQuantity = Math.max(
+          warehouse.totalQuantity -
+            warehouse.activeReserved -
+            warehouse.allocatedPallets,
+          0,
+        );
+        const orderedQuantity = warehouse.activeReserved + warehouse.allocatedPallets;
+        return (
+          warehouse.allocatedPallets > 0 ||
+          number(warehouse.free_quantity_remaining) !== freeQuantity ||
+          number(warehouse.ordered_quantity) !== orderedQuantity
+        );
+      })
+      .map((warehouse) => ({
+        warehouseId: warehouse.id,
+        freeQuantityRemaining: Math.max(
+          warehouse.totalQuantity -
+            warehouse.activeReserved -
+            warehouse.allocatedPallets,
+          0,
+        ),
+        orderedQuantity: warehouse.activeReserved + warehouse.allocatedPallets,
+      })),
+    backorders: lines.map((line) => ({
+      id: line.backorderId,
+      shipping_date: line.shippingDate,
+      product_article: line.productArticle,
+      order_article: line.orderArticle,
+      quantity: line.backorderQuantity,
+      quantity_in_warehouse: line.quantityInWarehouse,
+    })),
+  };
+
+  return {
+    checkedAt: new Date().toISOString(),
+    summary: {
+      orders: pendingOrders.length,
+      orderLines: lines.length,
+      fullyReserved: lines.filter((line) => line.remainingPallets <= 0).length,
+      partial: lines.filter((line) => line.coverageStatus === 'partial').length,
+      unavailable: lines.filter((line) => line.coverageStatus === 'unavailable')
+        .length,
+      availableToReserve: lines.reduce(
+        (sum, line) => sum + line.allocatedPallets,
+        0,
+      ),
+      reservationsToCreate: operations.reservations.filter(
+        (reservation) => !reservation.existingReservationId,
+      ).length,
+      reservationsToUpdate: operations.reservations.filter(
+        (reservation) => reservation.existingReservationId,
+      ).length,
+      warehouseStockCorrections: operations.warehouses.filter((operation) => {
+        const warehouse = warehouseStates.find(
+          (item) => Number(item.id) === Number(operation.warehouseId),
+        );
+        return (
+          number(warehouse?.free_quantity_remaining) !==
+            number(operation.freeQuantityRemaining) ||
+          number(warehouse?.ordered_quantity) !== number(operation.orderedQuantity)
+        );
+      }).length,
+    },
+    skipped,
+    rows: lines,
+    operations,
+  };
+}
+
 module.exports = {
   buildPackagingAvailability,
+  buildPendingReservationPlan,
   buildReservationCheck,
   isSamePhysicalBlock,
   m2PerPallet,

@@ -15,3 +15,15 @@ export const getPackagingAvailability = () =>
   api
     .get('/warehouse/packaging-availability')
     .then((response) => response.data);
+
+export const getPendingWarehouseReservations = (orderId) =>
+  api
+    .get('/warehouse/reservations/pending', {
+      params: orderId ? { order_id: orderId } : {},
+    })
+    .then((response) => response.data);
+
+export const reservePendingWarehouseStock = (payload = {}) =>
+  api
+    .post('/warehouse/reservations/reserve-pending', payload)
+    .then((response) => response.data);

@@ -17,6 +17,7 @@ import { Switch, FormControlLabel } from '@mui/material';
 import WarehouseSummaryModal from './Modal/WarehouseSummaryModal';
 import ReservationCheckModal from './analysis/ReservationCheckModal.jsx';
 import PackagingAvailabilityModal from './analysis/PackagingAvailabilityModal.jsx';
+import PendingReservationModal from './analysis/PendingReservationModal.jsx';
 
 function Warehouse() {
   const { COLUMNS_WAREHOUSE, warehouse_data } = useWarehouseContext();
@@ -38,6 +39,7 @@ function Warehouse() {
   const [showSummaryModal, setShowSummaryModal] = useState(false);
   const [showReservationCheck, setShowReservationCheck] = useState(false);
   const [showPackagingAvailability, setShowPackagingAvailability] = useState(false);
+  const [showPendingReservations, setShowPendingReservations] = useState(false);
 
   const dispatch = useDispatch();
 
@@ -126,6 +128,11 @@ function Warehouse() {
         toggle={() => setShowPackagingAvailability(false)}
       />
 
+      <PendingReservationModal
+        isOpen={showPendingReservations}
+        toggle={() => setShowPendingReservations(false)}
+      />
+
       <FormControlLabel
         control={
           <Switch
@@ -152,6 +159,14 @@ function Warehouse() {
         >
           Packaging availability
         </button>
+        {userAccess?.canWrite && (
+          <button
+            className="btn btn-primary"
+            onClick={() => setShowPendingReservations(true)}
+          >
+            Reserve available stock
+          </button>
+        )}
       </div>
 
       <Table

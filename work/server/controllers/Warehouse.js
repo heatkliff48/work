@@ -58,6 +58,45 @@ class WarehouseController {
     }
   }
 
+  static async getPendingReservations(req, res) {
+    try {
+      const result = await WarehouseService.getPendingReservations(req.query);
+      return res.status(200).json(result);
+    } catch (err) {
+      return ErrorUtils.catchError(res, err);
+    }
+  }
+
+  static async reservePendingOrders(req, res) {
+    try {
+      const result = await WarehouseService.reservePendingOrders(req.body);
+      const { changes } = result;
+
+      if (changes.createdReservations.length > 0) {
+        myEmitter.emit(
+          GET_NEW_PRODUCT_FROM_RESERVED_LIST_SOCKET,
+          changes.createdReservations,
+        );
+      }
+      for (const reservation of changes.updatedReservations) {
+        myEmitter.emit(GET_UPDATE_PRODUCT_FROM_RESERVED_LIST_SOCKET, reservation);
+      }
+      for (const warehouse of changes.warehouses) {
+        myEmitter.emit(UPDATE_REMAINING_STOCK_SOCKET, [1, warehouse]);
+      }
+      for (const backorder of changes.createdBackorders) {
+        myEmitter.emit(ADD_NEW_LIST_OF_ORDERED_PRODUCTION_SOCKET, backorder);
+      }
+      for (const backorder of changes.updatedBackorders) {
+        myEmitter.emit(GET_UPDATE_LIST_OF_ORDERED_PRODUCTION_SOCKET, backorder);
+      }
+
+      return res.status(200).json(result);
+    } catch (err) {
+      return ErrorUtils.catchError(res, err);
+    }
+  }
+
   static async getPackagingAvailability(req, res) {
     try {
       const result = await WarehouseService.getPackagingAvailability();

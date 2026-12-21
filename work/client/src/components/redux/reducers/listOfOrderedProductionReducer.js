@@ -25,10 +25,14 @@ export const listOfOrderedProductionReducer = (
     }
 
     case UPDATE_LIST_OF_ORDERED_PRODUCTION_SOCKET: {
-      const { id, quantity_in_warehouse } = payload;
+      const { id, quantity, quantity_in_warehouse } = payload;
       const result = listOfOrderedProduction.map((el) => {
         if (el.id === id) {
-          return { ...el, quantity_in_warehouse };
+          return {
+            ...el,
+            ...(quantity !== undefined ? { quantity } : {}),
+            quantity_in_warehouse,
+          };
         }
 
         return el;

@@ -17,6 +17,14 @@ class WarehouseService {
     return WarehouseRepository.checkReservations();
   }
 
+  static async getPendingReservations(payload) {
+    return WarehouseRepository.getPendingReservations(payload);
+  }
+
+  static async reservePendingOrders(payload) {
+    return WarehouseRepository.reservePendingOrders(payload);
+  }
+
   static async getPackagingAvailability() {
     return WarehouseRepository.getPackagingAvailability();
   }
