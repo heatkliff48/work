@@ -86,7 +86,9 @@ const WMOrderCard = React.memo(() => {
         (product) => `
           <tr>
             <td>${escapeHtml(getDescription(product))}</td>
-            <td class="qty-cell">${escapeHtml(product.qty_total)}</td>
+            <td class="qty-cell">${escapeHtml(product.qty_total)} ${
+              product.product_type === 'tool' ? 'pcs' : 'pallet'
+            }</td>
             <td class="notes-cell"></td>
             <td class="check-cell"><span class="checkbox"></span></td>
           </tr>`,
@@ -165,7 +167,7 @@ const WMOrderCard = React.memo(() => {
       <thead>
         <tr>
           <th>Description</th>
-          <th>Qty total, pallet</th>
+          <th>Qty total</th>
           <th>Notes</th>
           <th>&#10003;</th>
         </tr>

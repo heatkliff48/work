@@ -83,7 +83,7 @@ function WMModalTrailer({ setTrailerOrder }) {
       .reduce((sum, item) => sum + Number(item.quantity || 0), 0);
   };
 
-  const getRemainingQuantityOfPallets = (
+  const getRemainingQuantity = (
     orderRows,
     orderId,
     productType,
@@ -106,7 +106,7 @@ function WMModalTrailer({ setTrailerOrder }) {
       .filter((order) => Number(order.status) >= 6)
       .reduce((acc, order) => {
         const id = order.id;
-        const order_products = getRemainingQuantityOfPallets(
+        const order_products = getRemainingQuantity(
           productsOfOrders,
           id,
           'product',
@@ -114,19 +114,19 @@ function WMModalTrailer({ setTrailerOrder }) {
         );
 
         console.log('order_products WMModalTrailer.jsx line 84', order_products);
-        const order_tools = getRemainingQuantityOfPallets(
+        const order_tools = getRemainingQuantity(
           toolProductsOfOrders,
           id,
           'tool',
           'quantity_ud',
         );
-        const order_dry_mixes = getRemainingQuantityOfPallets(
+        const order_dry_mixes = getRemainingQuantity(
           dryMixedProductsOfOrders,
           id,
           'dryMix',
           'quantity_palet_dry',
         );
-        const order_anchors = getRemainingQuantityOfPallets(
+        const order_anchors = getRemainingQuantity(
           anchorProductsOfOrders,
           id,
           'anchor',
@@ -134,7 +134,7 @@ function WMModalTrailer({ setTrailerOrder }) {
         );
         // Related materials не отгружаются через dispatch
         const remaining_quantity_of_pallets =
-          order_products + order_dry_mixes + order_anchors + order_tools;
+          order_products + order_dry_mixes + order_anchors;
 
         const hasRemovableDispatch = (order_dispatch_data || []).some(
           (item) =>
@@ -142,7 +142,10 @@ function WMModalTrailer({ setTrailerOrder }) {
             Number(item.trailer_stage || 0) < 2,
         );
 
-        if (remaining_quantity_of_pallets <= 0 && !hasRemovableDispatch) {
+        if (
+          remaining_quantity_of_pallets + order_tools <= 0 &&
+          !hasRemovableDispatch
+        ) {
           return acc;
         }
 
@@ -160,6 +163,7 @@ function WMModalTrailer({ setTrailerOrder }) {
           projects_name: del_adr?.project_name,
           fecha: order?.shipping_date,
           orders_products: remaining_quantity_of_pallets,
+          orders_tools: order_tools,
           delivery_explicit: deliveryExplicit,
           delivery_absorbed: deliveryAbsorbed,
           delivery_total:

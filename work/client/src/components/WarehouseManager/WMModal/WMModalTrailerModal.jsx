@@ -31,6 +31,9 @@ function WMModalTrailerModal({ trailer_order }) {
   const getProductKey = (product) =>
     `${normalizeProductType(product.type)}_${Number(product.orderProductId)}`;
 
+  const getQuantityUnit = (product) =>
+    normalizeProductType(product.type) === 'tool' ? 'pcs' : 'pallet';
+
   useEffect(() => {
     if (!wmmodalTrailerModal) return;
 
@@ -376,7 +379,9 @@ function WMModalTrailerModal({ trailer_order }) {
                 <th>Trailer</th>
                 <th>Fecha</th>
                 {trailer_order.map((product) => (
-                  <th key={getProductKey(product)}>{product.title}</th>
+                  <th key={getProductKey(product)}>
+                    {product.title}, {getQuantityUnit(product)}
+                  </th>
                 ))}
                 <th />
               </tr>

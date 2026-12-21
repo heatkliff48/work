@@ -26,7 +26,6 @@ const WMOCTProduct = ({
     productsOfOrders,
     dryMixedProductsOfOrders,
     anchorProductsOfOrders,
-    toolProductsOfOrders,
   } = useOrderContext();
   const { latestProducts, productVersions } = useProductsContext();
   const {
@@ -34,8 +33,6 @@ const WMOCTProduct = ({
     latestDryMix,
     anchor,
     latestAnchors,
-    tool,
-    latestTools,
   } = useProductsTypeJournalContext();
   const {
     wmoctModal,
@@ -73,13 +70,6 @@ const WMOCTProduct = ({
         catalogVersions = anchor;
         latestCatalog = latestAnchors;
         unitsField = 'pieces_per_unit';
-        break;
-      case 'tool':
-        orderLines = toolProductsOfOrders;
-        productIdKey = 'tool_id';
-        catalogVersions = tool;
-        latestCatalog = latestTools;
-        unitsField = 'units_per_pallet';
         break;
       default:
         return 1;
@@ -163,141 +153,164 @@ const WMOCTProduct = ({
     setWmoctPdfAddDataModal(!wmoctPdfAddDataModal);
   };
 
-  return (
-    <div className="wm-prod-card">
-      <div className="overflow-auto">
-        <table className="wm-prod-table">
-          <thead>
-            <tr>
-              <th>Product article</th>
-              <th>Description</th>
-              <th>Qty per pallet, pcs</th>
-              <th>Qty total, pallet</th>
-              <th>Qty total, pcs</th>
-              <th>Qty shipped, pallet</th>
-              <th>Qty shipped, pcs</th>
-              <th>Qty remaining, pallet</th>
-              <th>Qty remaining, pcs</th>
-              <th>Batch ID</th>
-              <th>Qty in batch, pallet</th>
-              <th>Controls</th>
-              <th>Qty allocated, pallet</th>
-            </tr>
-          </thead>
-          <tbody>
-            {wmoctProduct?.map((product, productIndex) => (
-              <Fragment key={product.order_dispatch_id}>
-                {/* Основная строка продукта */}
-                <tr>
-                  <td className="wm-mono">{product.article}</td>
-                  <td>{getDescription(product)}</td>
-                  <td>{getUnitsPerPallet(product)}</td>
-                  <td>{product.qty_total}</td>
-                  <td>{toPieces(product, product.qty_total)}</td>
-                  <td>{product.shipped}</td>
-                  <td>{toPieces(product, product.shipped)}</td>
-                  <td>{product.qty_rem}</td>
-                  <td>{toPieces(product, product.qty_rem)}</td>
-                  {haveBatches(productIndex) ? (
-                    <>
-                      <td className="wm-mono">{product.batches[0]?.batchId}</td>
-                      <td>{product.batches[0]?.remainingInBatch}</td>
-                      <td>
-                        <div className="wm-prod-table__controls">
-                          <button
-                            className="wm-round-btn"
-                            disabled={isLoaded || isDisablePlus(product)}
-                            onClick={() => handlePlus(product, 0)}
-                          >
-                            ＋
-                          </button>
-                          <button
-                            className="wm-round-btn"
-                            disabled={
-                              isLoaded || isDisableMinus(product.batches[0])
-                            }
-                            onClick={() => handleMinus(product, 0)}
-                          >
-                            －
-                          </button>
-                        </div>
-                      </td>
-                      <td>{product.batches[0]?.allocated}</td>
-                    </>
-                  ) : (
-                    <>
-                      <td>
-                        {!isLoaded && (
-                          <button
-                            className="wm-add-batch-btn"
-                            onClick={() => {
-                              setWmoctModal(!wmoctModal);
-                              handlePlusBatch(product);
-                            }}
-                          >
-                            ＋
-                          </button>
-                        )}
-                      </td>
-                      <td></td>
-                      <td></td>
-                      <td></td>
-                    </>
-                  )}
-                </tr>
-                {/* Дополнительные строки для батчей */}
-                {product.batches?.slice(1).map((batch, batchIndex) => (
-                  <tr key={`${product.order_dispatch_id}__${batch.warehouseId}`}>
-                    <td colSpan={9}></td>
-                    <td className="wm-mono">{batch.batchId}</td>
-                    <td>{batch.remainingInBatch}</td>
+  const palletizedProducts = [];
+  const tools = [];
+
+  (wmoctProduct || []).forEach((product, productIndex) => {
+    const item = { product, productIndex };
+    if (product.product_type === 'tool') {
+      tools.push(item);
+    } else {
+      palletizedProducts.push(item);
+    }
+  });
+
+  const renderProductsTable = (items, toolsOnly = false) => (
+    <div className="overflow-auto">
+      <table className="wm-prod-table">
+        <thead>
+          <tr>
+            <th>Product article</th>
+            <th>Description</th>
+            {!toolsOnly && (
+              <>
+                <th>Qty per pallet, pcs</th>
+                <th>Qty total, pallet</th>
+              </>
+            )}
+            <th>Qty total, pcs</th>
+            {!toolsOnly && <th>Qty shipped, pallet</th>}
+            <th>Qty shipped, pcs</th>
+            {!toolsOnly && <th>Qty remaining, pallet</th>}
+            <th>Qty remaining, pcs</th>
+            <th>Batch ID</th>
+            <th>Qty in batch, {toolsOnly ? 'pcs' : 'pallet'}</th>
+            <th>Controls</th>
+            <th>Qty allocated, {toolsOnly ? 'pcs' : 'pallet'}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {items.map(({ product, productIndex }) => (
+            <Fragment key={product.order_dispatch_id}>
+              {/* Основная строка продукта */}
+              <tr>
+                <td className="wm-mono">{product.article}</td>
+                <td>{getDescription(product)}</td>
+                {!toolsOnly && (
+                  <>
+                    <td>{getUnitsPerPallet(product)}</td>
+                    <td>{product.qty_total}</td>
+                  </>
+                )}
+                <td>{toPieces(product, product.qty_total)}</td>
+                {!toolsOnly && <td>{product.shipped}</td>}
+                <td>{toPieces(product, product.shipped)}</td>
+                {!toolsOnly && <td>{product.qty_rem}</td>}
+                <td>{toPieces(product, product.qty_rem)}</td>
+                {haveBatches(productIndex) ? (
+                  <>
+                    <td className="wm-mono">{product.batches[0]?.batchId}</td>
+                    <td>{product.batches[0]?.remainingInBatch}</td>
                     <td>
                       <div className="wm-prod-table__controls">
                         <button
                           className="wm-round-btn"
                           disabled={isLoaded || isDisablePlus(product)}
-                          onClick={() => handlePlus(product, batchIndex + 1)}
+                          onClick={() => handlePlus(product, 0)}
                         >
                           ＋
                         </button>
                         <button
                           className="wm-round-btn"
-                          disabled={isLoaded || isDisableMinus(batch)}
-                          onClick={() => handleMinus(product, batchIndex + 1)}
+                          disabled={isLoaded || isDisableMinus(product.batches[0])}
+                          onClick={() => handleMinus(product, 0)}
                         >
                           －
                         </button>
                       </div>
                     </td>
-                    <td>{batch.allocated}</td>
-                  </tr>
-                ))}
-                {haveBatches(productIndex) && !isLoaded ? (
-                  <tr>
-                    <td colSpan={9}></td>
+                    <td>{product.batches[0]?.allocated}</td>
+                  </>
+                ) : (
+                  <>
                     <td>
-                      <button
-                        className="wm-add-batch-btn"
-                        onClick={() => {
-                          setWmoctModal(!wmoctModal);
-                          handlePlusBatch(product);
-                        }}
-                      >
-                        ＋
-                      </button>
+                      {!isLoaded && (
+                        <button
+                          className="wm-add-batch-btn"
+                          onClick={() => {
+                            setWmoctModal(!wmoctModal);
+                            handlePlusBatch(product);
+                          }}
+                        >
+                          ＋
+                        </button>
+                      )}
                     </td>
                     <td></td>
                     <td></td>
                     <td></td>
-                  </tr>
-                ) : (
-                  <></>
+                  </>
                 )}
-              </Fragment>
-            ))}
-          </tbody>
-        </table>
-      </div>
+              </tr>
+              {/* Дополнительные строки для батчей */}
+              {product.batches?.slice(1).map((batch, batchIndex) => (
+                <tr key={`${product.order_dispatch_id}__${batch.warehouseId}`}>
+                  <td colSpan={toolsOnly ? 5 : 9}></td>
+                  <td className="wm-mono">{batch.batchId}</td>
+                  <td>{batch.remainingInBatch}</td>
+                  <td>
+                    <div className="wm-prod-table__controls">
+                      <button
+                        className="wm-round-btn"
+                        disabled={isLoaded || isDisablePlus(product)}
+                        onClick={() => handlePlus(product, batchIndex + 1)}
+                      >
+                        ＋
+                      </button>
+                      <button
+                        className="wm-round-btn"
+                        disabled={isLoaded || isDisableMinus(batch)}
+                        onClick={() => handleMinus(product, batchIndex + 1)}
+                      >
+                        －
+                      </button>
+                    </div>
+                  </td>
+                  <td>{batch.allocated}</td>
+                </tr>
+              ))}
+              {haveBatches(productIndex) && !isLoaded ? (
+                <tr>
+                  <td colSpan={toolsOnly ? 5 : 9}></td>
+                  <td>
+                    <button
+                      className="wm-add-batch-btn"
+                      onClick={() => {
+                        setWmoctModal(!wmoctModal);
+                        handlePlusBatch(product);
+                      }}
+                    >
+                      ＋
+                    </button>
+                  </td>
+                  <td></td>
+                  <td></td>
+                  <td></td>
+                </tr>
+              ) : (
+                <></>
+              )}
+            </Fragment>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+
+  return (
+    <div className="wm-prod-card">
+      {palletizedProducts.length > 0 && renderProductsTable(palletizedProducts)}
+      {tools.length > 0 && renderProductsTable(tools, true)}
       {isSaveButtonVisible() && (
         <div className="wm-prod-card__foot">
           <button className="wm-btn wm-btn--primary" onClick={onSaveHandler}>

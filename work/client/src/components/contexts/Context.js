@@ -418,6 +418,10 @@ const ProjectContextProvider = ({ children }) => {
       Header: 'Remaining pallets, qty',
       accessor: 'orders_products',
     },
+    {
+      Header: 'Remaining tools, pcs',
+      accessor: 'orders_tools',
+    },
   ];
 
   const PRODUCTION_QUALITY = [

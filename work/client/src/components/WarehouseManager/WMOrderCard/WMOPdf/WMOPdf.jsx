@@ -116,26 +116,30 @@ const WMOPdf = ({ orderCartData, toggle, reprint }) => {
 
         // A reprint lists everything loaded on the trailer, a new albaran
         // only what is loaded now
-        const palet = reprint
+        const dispatchedQuantity = reprint
           ? Number(prod.shipped) || 0
           : Number(deltaRow?.delta ?? deltaRow?.palet ?? 0) || 0;
+        const isTool = type === 'tool';
 
-        pallet_sum += palet;
+        if (!isTool) pallet_sum += dispatchedQuantity;
 
         const valuue =
           product?.quantityBlockOnPallet ?? product?.units_per_pallet ?? 1;
 
-        const unidades = (Number(palet) || 0) * (Number(valuue) || 1);
+        const unidades = isTool
+          ? dispatchedQuantity
+          : dispatchedQuantity * (Number(valuue) || 1);
 
-        if (palet === 0) return null;
+        if (dispatchedQuantity === 0) return null;
 
-        pallet_weight += Number(product?.weightDef) || 0;
+        if (!isTool) pallet_weight += Number(product?.weightDef) || 0;
 
         return {
           código: article,
           descripcion,
           unidades,
-          palet,
+          palet: isTool ? '—' : dispatchedQuantity,
+          isTool,
         };
       })
       ?.filter(Boolean);
@@ -176,6 +180,7 @@ const WMOPdf = ({ orderCartData, toggle, reprint }) => {
       formattedDate: formattedDate || '',
       peso,
       palet: pallet_sum,
+      hasPallets: (pdfProducts || []).some((product) => !product.isTool),
       pdfProducts: pdfProducts || [],
     };
   }, [
@@ -248,20 +253,29 @@ const WMOPdf = ({ orderCartData, toggle, reprint }) => {
       doc.text(`MATRÍCULA: ${pdfData?.transporte.matricula}`, 140, yPosition + 12);
 
       doc.setFont(undefined, `bold`);
-      doc.text(`PALET`, 140, yPosition + 20);
+      if (pdfData?.hasPallets) doc.text(`PALET`, 140, yPosition + 20);
       doc.text(`PESO`, 170, yPosition + 20);
       doc.setFont(undefined, `normal`);
-      doc.text(`${pdfData?.palet ?? 0}`, 140, yPosition + 26);
+      if (pdfData?.hasPallets) {
+        doc.text(`${pdfData?.palet ?? 0}`, 140, yPosition + 26);
+      }
       doc.text(`${pdfData?.peso ?? 0}`, 170, yPosition + 26);
 
       autoTable(doc, {
         startY: yPosition + 40,
-        head: [['Código', 'Descripción', 'Unidades', 'Palet']],
+        head: [
+          [
+            'Código',
+            'Descripción',
+            'Unidades',
+            ...(pdfData?.hasPallets ? ['Palet'] : []),
+          ],
+        ],
         body: (pdfData?.pdfProducts || []).map((item) => [
           item.código,
           item.descripcion,
           item.unidades,
-          item.palet,
+          ...(pdfData?.hasPallets ? [item.palet] : []),
         ]),
         styles: { fontSize: 10 },
         headStyles: {
