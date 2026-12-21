@@ -1090,6 +1090,7 @@ button.ord-iconbtn svg {
   margin-bottom: 6px;
 }
 .ord-product-fields input[type='text'],
+.ord-product-fields input[type='date'],
 .ord-product-fields input:not([type]) {
   width: 100%;
   height: 40px;
@@ -1105,8 +1106,31 @@ button.ord-iconbtn svg {
 }
 /* Fragment rows (label + input as siblings) need a gap before the next label. */
 .ord-product-fields > input[type='text'],
-.ord-product-fields > input:not([type]) {
+.ord-product-fields > input[type='date'],
+.ord-product-fields > input:not([type]),
+.ord-product-fields > .react-datepicker-wrapper {
   margin-bottom: 16px;
+}
+.ord-product-fields .react-datepicker-wrapper,
+.ord-product-fields .react-datepicker__input-container {
+  display: block;
+  width: 100%;
+}
+.ord-product-fields .react-datepicker__input-container input {
+  width: 100%;
+  height: 40px;
+  border: 1px solid var(--ord-border-2);
+  border-radius: 9px;
+  padding: 0 12px;
+  font-size: 13.5px;
+  font-family: inherit;
+  outline: none;
+  color: var(--ord-text);
+  background: #fff;
+  box-sizing: border-box;
+}
+.react-datepicker-popper {
+  z-index: 1200;
 }
 .ord-product-fields input:focus {
   border-color: var(--ord-red);
