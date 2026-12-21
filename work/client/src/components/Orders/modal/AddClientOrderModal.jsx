@@ -16,6 +16,7 @@ import '#components/Styles/modals.css';
 import '#components/Clients/ClientsInfo/clientsDrawer.css';
 import '../ordersView.css';
 import { translateColumns } from '../ordersI18n.js';
+import OrderModalCloseButton from './OrderModalCloseButton.jsx';
 
 const AddClientOrderModal = React.memo(({ isOpen, toggle }) => {
   const {
@@ -212,20 +213,7 @@ const AddClientOrderModal = React.memo(({ isOpen, toggle }) => {
               {t('newOrder.step', { current: stepNum, total: 4 })}
             </div>
           </div>
-          <button type="button" className="ord-iconbtn" onClick={closeHandler}>
-            <svg
-              width="17"
-              height="17"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="#565d6d"
-              strokeWidth="2.1"
-              strokeLinecap="round"
-            >
-              <path d="M6 6l12 12" />
-              <path d="M18 6 6 18" />
-            </svg>
-          </button>
+          <OrderModalCloseButton onClick={closeHandler} />
         </div>
         <div className="ord-modal-body">
           <Fragment>

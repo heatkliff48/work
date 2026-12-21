@@ -15,6 +15,9 @@ import { useMemo } from 'react';
 import { getAllWarehouse } from '#components/redux/actions/warehouseAction.js';
 import { Switch, FormControlLabel } from '@mui/material';
 import WarehouseSummaryModal from './Modal/WarehouseSummaryModal';
+import ReservationCheckModal from './analysis/ReservationCheckModal.jsx';
+import PackagingAvailabilityModal from './analysis/PackagingAvailabilityModal.jsx';
+import PendingReservationModal from './analysis/PendingReservationModal.jsx';
 
 function Warehouse() {
   const { COLUMNS_WAREHOUSE, warehouse_data } = useWarehouseContext();
@@ -34,6 +37,9 @@ function Warehouse() {
 
   const [hideZeroQuantity, setHideZeroQuantity] = useState(false);
   const [showSummaryModal, setShowSummaryModal] = useState(false);
+  const [showReservationCheck, setShowReservationCheck] = useState(false);
+  const [showPackagingAvailability, setShowPackagingAvailability] = useState(false);
+  const [showPendingReservations, setShowPendingReservations] = useState(false);
 
   const dispatch = useDispatch();
 
@@ -112,6 +118,21 @@ function Warehouse() {
         toggle={() => setShowSummaryModal(!showSummaryModal)}
       />
 
+      <ReservationCheckModal
+        isOpen={showReservationCheck}
+        toggle={() => setShowReservationCheck(false)}
+      />
+
+      <PackagingAvailabilityModal
+        isOpen={showPackagingAvailability}
+        toggle={() => setShowPackagingAvailability(false)}
+      />
+
+      <PendingReservationModal
+        isOpen={showPendingReservations}
+        toggle={() => setShowPendingReservations(false)}
+      />
+
       <FormControlLabel
         control={
           <Switch
@@ -122,12 +143,31 @@ function Warehouse() {
         label="Toggle to show empty entries"
       />
 
-      <button
-        className="btn btn-info mb-3"
-        onClick={() => setShowSummaryModal(true)}
-      >
-        Show summary
-      </button>
+      <div className="d-flex flex-wrap gap-2 mb-3">
+        <button className="btn btn-info" onClick={() => setShowSummaryModal(true)}>
+          Show summary
+        </button>
+        <button
+          className="btn btn-outline-primary"
+          onClick={() => setShowReservationCheck(true)}
+        >
+          Check reservations
+        </button>
+        <button
+          className="btn btn-outline-primary"
+          onClick={() => setShowPackagingAvailability(true)}
+        >
+          Packaging availability
+        </button>
+        {userAccess?.canWrite && (
+          <button
+            className="btn btn-primary"
+            onClick={() => setShowPendingReservations(true)}
+          >
+            Reserve available stock
+          </button>
+        )}
+      </div>
 
       <Table
         COLUMN_DATA={COLUMNS_WAREHOUSE}

@@ -13,6 +13,22 @@ class WarehouseService {
     return orderedProduction;
   }
 
+  static async checkReservations() {
+    return WarehouseRepository.checkReservations();
+  }
+
+  static async getPendingReservations(payload) {
+    return WarehouseRepository.getPendingReservations(payload);
+  }
+
+  static async reservePendingOrders(payload) {
+    return WarehouseRepository.reservePendingOrders(payload);
+  }
+
+  static async getPackagingAvailability() {
+    return WarehouseRepository.getPackagingAvailability();
+  }
+
   static async getAutoclaveCalendar() {
     const autoclaveCalendares = await WarehouseRepository.getAutoclaveCalendar();
 

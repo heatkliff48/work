@@ -31,6 +31,9 @@ dryMixesWarehouseRouter.post('/', async (req, res) => {
     ordered_quantity,
     warehouse_loc,
     type,
+    production_date,
+    batch_id,
+    expiry_date,
   } = req.body;
 
   try {
@@ -42,6 +45,9 @@ dryMixesWarehouseRouter.post('/', async (req, res) => {
       ordered_quantity,
       warehouse_loc,
       type,
+      production_date,
+      batch_id,
+      expiry_date,
     });
 
     myEmitter.emit(ADD_NEW_DRY_MIXES_WAREHOUSE_SOCKET, dryMixesWarehouse);

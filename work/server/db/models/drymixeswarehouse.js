@@ -20,7 +20,10 @@ module.exports = (sequelize, DataTypes) => {
     total_quantity: DataTypes.INTEGER,
     ordered_quantity: DataTypes.INTEGER,
     warehouse_loc: DataTypes.STRING,
-    type: DataTypes.STRING
+    type: DataTypes.STRING,
+    production_date: DataTypes.STRING,
+    batch_id: DataTypes.STRING,
+    expiry_date: DataTypes.STRING
   }, {
     sequelize,
     modelName: 'DryMixesWarehouse',

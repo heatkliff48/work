@@ -20,9 +20,15 @@ const {
   OrderToolProducts,
   OrderRelMatProducts,
   OrderDispatches,
+  Orders,
   sequelize,
 } = require('../db/models');
 const { NotFound, Conflict, BadRequest } = require('../utils/Errors.js');
+const {
+  buildPackagingAvailability,
+  buildPendingReservationPlan,
+  buildReservationCheck,
+} = require('../utils/warehouseAnalysis.js');
 
 const MODELS_BY_TYPE = {
   product: Warehouses,
@@ -53,6 +59,288 @@ class WarehouseRepository {
       console.log('>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>.error', error);
       return error;
     }
+  }
+
+  static async checkReservations() {
+    const [
+      orders,
+      orderDispatches,
+      products,
+      productsOfOrders,
+      dryMixedProductsOfOrders,
+      anchorProductsOfOrders,
+      toolProductsOfOrders,
+      relMatProductsOfOrders,
+      reservedProducts,
+      reservedDryMixes,
+      reservedAnchors,
+      reservedTools,
+      reservedRelatedMaterials,
+      warehouses,
+      dryMixesWarehouses,
+      anchorsWarehouses,
+      toolsWarehouses,
+      relatedMaterialsWarehouses,
+    ] = await Promise.all([
+      Orders.findAll({ raw: true }),
+      OrderDispatches.findAll({ raw: true }),
+      Products.findAll({ raw: true }),
+      OrdersProducts.findAll({ raw: true }),
+      OrderDryMixedProducts.findAll({ raw: true }),
+      OrderAnchorProducts.findAll({ raw: true }),
+      OrderToolProducts.findAll({ raw: true }),
+      OrderRelMatProducts.findAll({ raw: true }),
+      ReservedProducts.findAll({
+        raw: true,
+        attributes: [
+          'id',
+          'warehouse_id',
+          'orders_products_id',
+          'quantity',
+          'order_dispatch_id',
+        ],
+      }),
+      ReservedDryMixes.findAll({ raw: true }),
+      ReservedAnchors.findAll({ raw: true }),
+      ReservedTools.findAll({ raw: true }),
+      ReservedRelatedMaterials.findAll({ raw: true }),
+      Warehouses.findAll({ raw: true }),
+      DryMixesWarehouse.findAll({ raw: true }),
+      AnchorsWarehouse.findAll({ raw: true }),
+      ToolsWarehouse.findAll({ raw: true }),
+      RelatedMaterialsWarehouse.findAll({ raw: true }),
+    ]);
+
+    return buildReservationCheck({
+      orders,
+      orderDispatches,
+      products,
+      types: {
+        product: {
+          reservations: reservedProducts,
+          orderProducts: productsOfOrders,
+          warehouses,
+          quantityField: 'quantity_palet',
+        },
+        dryMixed: {
+          reservations: reservedDryMixes,
+          orderProducts: dryMixedProductsOfOrders,
+          warehouses: dryMixesWarehouses,
+          quantityField: 'quantity_palet_dry',
+        },
+        anchor: {
+          reservations: reservedAnchors,
+          orderProducts: anchorProductsOfOrders,
+          warehouses: anchorsWarehouses,
+          quantityField: 'quantity_palet_anchor',
+        },
+        tool: {
+          reservations: reservedTools,
+          orderProducts: toolProductsOfOrders,
+          warehouses: toolsWarehouses,
+          quantityField: 'quantity_ud',
+        },
+        relMat: {
+          reservations: reservedRelatedMaterials,
+          orderProducts: relMatProductsOfOrders,
+          warehouses: relatedMaterialsWarehouses,
+          quantityField: 'quantity_ud',
+        },
+      },
+    });
+  }
+
+  static async getPendingReservationPlan({ orderId, transaction } = {}) {
+    const where = { status: 6 };
+    if (orderId) where.id = orderId;
+    const lockOptions = transaction
+      ? { transaction, lock: transaction.LOCK.UPDATE }
+      : {};
+    const orders = await Orders.findAll({
+      where,
+      raw: true,
+      order: [['shipping_date', 'ASC'], ['id', 'ASC']],
+      ...lockOptions,
+    });
+    const orderIds = orders.map((order) => order.id);
+    const orderProducts = orderIds.length
+      ? await OrdersProducts.findAll({
+          where: { order_id: { [Op.in]: orderIds } },
+          raw: true,
+          order: [['id', 'ASC']],
+          ...lockOptions,
+        })
+      : [];
+
+    const [products, warehouses, reservations, orderedProduction] =
+      await Promise.all([
+        Products.findAll({ raw: true, transaction }),
+        Warehouses.findAll({
+          where: { type: 'OK' },
+          raw: true,
+          ...lockOptions,
+        }),
+        ReservedProducts.findAll({
+          raw: true,
+          ...lockOptions,
+        }),
+        ListOfOrderedProductions.findAll({ raw: true, ...lockOptions }),
+      ]);
+
+    return buildPendingReservationPlan({
+      orders,
+      orderProducts,
+      products,
+      warehouses,
+      reservations,
+      orderedProduction,
+    });
+  }
+
+  static normalizePendingReservationOrderId(orderId) {
+    if (orderId == null || orderId === '') return null;
+    const parsed = Number(orderId);
+    if (!Number.isSafeInteger(parsed) || parsed <= 0) {
+      throw new BadRequest('A valid order_id is required');
+    }
+    return parsed;
+  }
+
+  static async getPendingReservations({ order_id } = {}) {
+    const orderId = this.normalizePendingReservationOrderId(order_id);
+    const { operations, ...result } = await this.getPendingReservationPlan({
+      orderId,
+    });
+    return result;
+  }
+
+  static async reservePendingOrders({ order_id } = {}) {
+    const orderId = this.normalizePendingReservationOrderId(order_id);
+
+    return sequelize.transaction(async (transaction) => {
+      const plan = await this.getPendingReservationPlan({ orderId, transaction });
+      const { operations, ...result } = plan;
+      const changes = {
+        createdReservations: [],
+        updatedReservations: [],
+        warehouses: [],
+        createdBackorders: [],
+        updatedBackorders: [],
+      };
+
+      for (const operation of operations.reservations) {
+        if (operation.existingReservationId) {
+          const quantity =
+            operation.existingReservationQuantity + operation.quantity;
+          await ReservedProducts.update(
+            { quantity },
+            { where: { id: operation.existingReservationId }, transaction },
+          );
+          const reservation = await ReservedProducts.findByPk(
+            operation.existingReservationId,
+            { raw: true, transaction },
+          );
+          changes.updatedReservations.push(reservation);
+        } else {
+          const reservation = await ReservedProducts.create(
+            {
+              warehouse_id: operation.warehouseId,
+              orders_products_id: operation.orderProductId,
+              quantity: operation.quantity,
+            },
+            { transaction },
+          );
+          changes.createdReservations.push(reservation.get({ plain: true }));
+        }
+
+        await OrdersProducts.update(
+          { warehouse_id: operation.warehouseId },
+          { where: { id: operation.orderProductId }, transaction },
+        );
+      }
+
+      for (const operation of operations.warehouses) {
+        await Warehouses.update(
+          {
+            free_quantity_remaining: operation.freeQuantityRemaining,
+            ordered_quantity: operation.orderedQuantity,
+          },
+          { where: { id: operation.warehouseId }, transaction },
+        );
+        const warehouse = await Warehouses.findByPk(operation.warehouseId, {
+          raw: true,
+          transaction,
+        });
+        changes.warehouses.push(warehouse);
+      }
+
+      for (const operation of operations.backorders) {
+        if (operation.id) {
+          await ListOfOrderedProductions.update(
+            {
+              quantity: operation.quantity,
+              quantity_in_warehouse: operation.quantity_in_warehouse,
+            },
+            { where: { id: operation.id }, transaction },
+          );
+          changes.updatedBackorders.push({
+            id: operation.id,
+            quantity: operation.quantity,
+            quantity_in_warehouse: operation.quantity_in_warehouse,
+          });
+        } else {
+          const backorder = await ListOfOrderedProductions.create(
+            {
+              shipping_date: operation.shipping_date,
+              product_article: operation.product_article,
+              order_article: operation.order_article,
+              quantity: operation.quantity,
+              quantity_in_warehouse: operation.quantity_in_warehouse,
+            },
+            { transaction },
+          );
+          changes.createdBackorders.push(backorder.get({ plain: true }));
+        }
+      }
+
+      return { ...result, completed: true, changes };
+    });
+  }
+
+  static async getPackagingAvailability() {
+    const [
+      orders,
+      orderProducts,
+      orderDispatches,
+      products,
+      warehouses,
+      reservations,
+    ] = await Promise.all([
+      Orders.findAll({ raw: true }),
+      OrdersProducts.findAll({ raw: true }),
+      OrderDispatches.findAll({ raw: true }),
+      Products.findAll({ raw: true }),
+      Warehouses.findAll({ raw: true }),
+      ReservedProducts.findAll({
+        raw: true,
+        attributes: [
+          'id',
+          'warehouse_id',
+          'orders_products_id',
+          'quantity',
+          'order_dispatch_id',
+        ],
+      }),
+    ]);
+
+    return buildPackagingAvailability({
+      orders,
+      orderProducts,
+      orderDispatches,
+      products,
+      warehouses,
+      reservations,
+    });
   }
 
   static async getAutoclaveCalendar() {
