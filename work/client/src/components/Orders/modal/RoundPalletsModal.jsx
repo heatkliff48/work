@@ -10,6 +10,7 @@ import {
   round2,
 } from './packagingUtils.js';
 import '../ordersView.css';
+import OrderModalCloseButton from './OrderModalCloseButton.jsx';
 
 // Liberar debits a line by square meters, so quantity_liberated comes out
 // fractional whenever a child order shipped the block in another package —
@@ -179,20 +180,7 @@ function RoundPalletsModal({ show, onHide, orderCartData, blocks, onConfirm }) {
               {t('roundPallets.order', { article: orderCartData?.article })}
             </div>
           </div>
-          <button type="button" className="ord-iconbtn" onClick={onHide}>
-            <svg
-              width="17"
-              height="17"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="#565d6d"
-              strokeWidth="2.1"
-              strokeLinecap="round"
-            >
-              <path d="M6 6l12 12" />
-              <path d="M18 6 6 18" />
-            </svg>
-          </button>
+          <OrderModalCloseButton onClick={onHide} />
         </div>
         <div className="ord-modal-body">
           <div className="ord-status-warn">{t('roundPallets.warning')}</div>

@@ -26,6 +26,7 @@ import {
   piecesPerQuantityUnit,
 } from './packagingUtils.js';
 import { fieldLabel, translateColumns } from '../ordersI18n.js';
+import OrderModalCloseButton from './OrderModalCloseButton.jsx';
 import {
   getProductVersionIds,
   resolveBaseClientPrice,
@@ -687,20 +688,7 @@ const OrderProductCardInfoModal = React.memo(({ isOpen, toggle }) => {
           <div className="ord-modal-head__title ord-modal-head__title--sm">
             {t('productModal.fillRemaining')}
           </div>
-          <button type="button" className="ord-iconbtn" onClick={closeHandler}>
-            <svg
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="#565d6d"
-              strokeWidth="2.1"
-              strokeLinecap="round"
-            >
-              <path d="M6 6l12 12" />
-              <path d="M18 6 6 18" />
-            </svg>
-          </button>
+          <OrderModalCloseButton onClick={closeHandler} />
         </div>
         <div className="ord-modal-body ord-modal-body--sm ord-product-fields">
           <>

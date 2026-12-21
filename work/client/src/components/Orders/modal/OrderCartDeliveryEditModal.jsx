@@ -8,6 +8,7 @@ import DeliveryAddress from '#components/Clients/DeliveryAddress/DeliveryAddress
 import { updateDeliveryOfOrder } from '#components/redux/actions/ordersAction.js';
 import '#components/Clients/ClientsInfo/clientsDrawer.css';
 import '../ordersView.css';
+import OrderModalCloseButton from './OrderModalCloseButton.jsx';
 
 function OrderDeliveryEditModal({ show, onHide }) {
   const { t } = useTranslation('orders');
@@ -37,20 +38,7 @@ function OrderDeliveryEditModal({ show, onHide }) {
           <div className="ord-modal-head__title ord-modal-head__title--sm">
             {t('editModal.chooseDeliveryAddress')}
           </div>
-          <button type="button" className="ord-iconbtn" onClick={onHide}>
-            <svg
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="#565d6d"
-              strokeWidth="2.1"
-              strokeLinecap="round"
-            >
-              <path d="M6 6l12 12" />
-              <path d="M18 6 6 18" />
-            </svg>
-          </button>
+          <OrderModalCloseButton onClick={onHide} />
         </div>
         <div className="ord-modal-body ord-modal-body--sm">
           <DeliveryAddress clickFunk={deliveryAddressHendler} />

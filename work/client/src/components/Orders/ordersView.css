@@ -269,20 +269,33 @@
   padding: 0 12px;
   font-size: 12.5px;
 }
-.ord-iconbtn {
+button.ord-iconbtn {
   width: 34px;
   height: 34px;
+  min-width: 34px;
+  padding: 0;
   border: 0;
   border-radius: 8px;
   background: #f3f4f6;
+  color: inherit;
+  font-size: 0;
+  line-height: 0;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
   flex: 0 0 auto;
+  box-sizing: border-box;
 }
-.ord-iconbtn:hover {
+button.ord-iconbtn:hover {
   background: #e7e9ee;
+}
+button.ord-iconbtn:focus {
+  outline: none;
+}
+button.ord-iconbtn svg {
+  display: block;
+  flex: 0 0 auto;
 }
 
 /* ---------- status / type pills ---------- */
@@ -835,6 +848,13 @@
   width: 1200px;
   max-width: 95vw;
 }
+.ord-modal-card--picker {
+  width: calc(100vw - 24px);
+  max-width: calc(100vw - 24px);
+  height: calc(100vh - 24px);
+  max-height: calc(100vh - 24px);
+  border-radius: 12px;
+}
 .ord-modal-head {
   padding: 20px 24px;
   border-bottom: 1px solid var(--ord-border-3);
@@ -867,6 +887,13 @@
 }
 .ord-modal-body--sm {
   padding: 10px 22px 18px;
+}
+.ord-modal-body--picker {
+  padding: 12px 16px 16px;
+  overflow: auto;
+}
+.ord-modal-card--picker .ord-modal-head {
+  padding: 14px 18px;
 }
 .ord-modal-foot {
   padding: 16px 24px;
@@ -1049,9 +1076,11 @@
 /* OrderProductCardInfoModal: generic label+input rows built from
    COLUMNS_ORDER_* (reactstrap ModalBody/InputField), restyled by
    descendant selector so the field-generation logic stays untouched. */
-.ord-product-fields > div,
 .ord-product-fields .item_topic {
-  margin-bottom: 13px;
+  margin-bottom: 16px;
+}
+.ord-product-fields > .modal-body {
+  margin-bottom: 6px;
 }
 .ord-product-fields .modal-body {
   padding: 0;
@@ -1072,6 +1101,12 @@
   outline: none;
   color: var(--ord-text);
   background: #fff;
+  box-sizing: border-box;
+}
+/* Fragment rows (label + input as siblings) need a gap before the next label. */
+.ord-product-fields > input[type='text'],
+.ord-product-fields > input:not([type]) {
+  margin-bottom: 16px;
 }
 .ord-product-fields input:focus {
   border-color: var(--ord-red);
@@ -1087,7 +1122,8 @@
   font-size: 13px;
   color: var(--ord-text-3);
   font-weight: 600;
-  margin-top: 2px;
+  margin-top: 4px;
+  margin-bottom: 4px;
   padding-left: 0;
 }
 .ord-product-fields .form-check-label {
@@ -1101,6 +1137,26 @@
   accent-color: var(--ord-red);
   margin: 0;
   position: static;
+}
+.ord-product-fields .item_topic [class*='-control'] {
+  min-height: 40px;
+  border-radius: 9px;
+  border-color: var(--ord-border-2);
+  box-shadow: none;
+  font-size: 13.5px;
+}
+.ord-product-fields .item_topic [class*='-control']:hover {
+  border-color: var(--ord-border-2);
+}
+.ord-modal-body--picker .table-wrapper,
+.ord-modal-body--picker table {
+  max-width: 100%;
+}
+.ord-modal-body--picker h1 {
+  margin: 0 0 12px;
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--ord-text);
 }
 
 /* liberar table */

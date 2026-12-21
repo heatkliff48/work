@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Modal, ModalHeader, ModalBody, ModalFooter } from 'reactstrap';
+import { ModalBody } from 'reactstrap';
 import { useOrderContext } from '../../../contexts/OrderContext';
 import InputField from '#components/InputField/InputField.jsx';
 import Table from '#components/Table/Table.jsx';
@@ -10,7 +10,7 @@ import {
 import { useDispatch, useSelector } from 'react-redux';
 import { useTranslation } from 'react-i18next';
 import { useProductsContext } from '#components/contexts/ProductContext.js';
-import '#components/Styles/modals.css';
+import OrderAddProductModalShell from './OrderAddProductModalShell.jsx';
 import { useProjectContext } from '#components/contexts/Context.js';
 import { set } from 'date-fns';
 import {
@@ -474,32 +474,34 @@ const AddProductOrderModal = React.memo(({ isOpen, toggle }) => {
     }));
   }, []);
 
+  const closeHandler = () => {
+    toggle();
+    setProductOfOrder({});
+    setSelectedProduct({});
+  };
+
   return (
-    <div>
-      <Modal
-        isOpen={isOpen}
-        toggle={() => {
-          toggle();
-          setProductOfOrder({});
-          setSelectedProduct({});
-        }}
-        className="modal-products-table"
-        scrollable={true}
-      >
-        <ModalHeader
-          toggle={() => {
-            toggle();
-            setProductOfOrder({});
-            setSelectedProduct({});
-          }}
-        >
-          {haveProduct ? (
-            <p>{t('productModal.fillRemaining')}</p>
-          ) : (
-            <p>{t('productModal.selectProduct')}</p>
-          )}
-        </ModalHeader>
-        <ModalBody>
+    <OrderAddProductModalShell
+      isOpen={isOpen}
+      onClose={closeHandler}
+      title={
+        haveProduct
+          ? t('productModal.fillRemaining')
+          : t('productModal.selectProduct')
+      }
+      wide={!haveProduct}
+      footer={
+        haveProduct ? (
+          <button
+            type="button"
+            className="ord-btn ord-btn--primary"
+            onClick={addProductOrder}
+          >
+            {t('productModal.addProduct')}
+          </button>
+        ) : null
+      }
+    >
           {haveProduct ? (
             <>
               {orderColumns.map((el) => {
@@ -665,18 +667,7 @@ const AddProductOrderModal = React.memo(({ isOpen, toggle }) => {
               }}
             />
           )}
-        </ModalBody>
-        {!haveProduct ? (
-          <></>
-        ) : (
-          <ModalFooter>
-            <button onClick={addProductOrder}>
-              {t('productModal.addProduct')}
-            </button>
-          </ModalFooter>
-        )}
-      </Modal>
-    </div>
+    </OrderAddProductModalShell>
   );
 });
 

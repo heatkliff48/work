@@ -325,7 +325,7 @@
   font-size: 13px;
 }
 .wm-builder-table thead tr {
-  background: var(--wm-bg);
+  background: var(--wm-red);
 }
 .wm-builder-table th {
   text-align: left;
@@ -334,8 +334,8 @@
   font-weight: 700;
   letter-spacing: 0.5px;
   text-transform: uppercase;
-  color: var(--wm-muted);
-  border-bottom: 1px solid var(--wm-border);
+  color: #fff;
+  border-bottom: 1px solid var(--wm-red);
 }
 .wm-builder-table td {
   padding: 10px;
@@ -386,13 +386,18 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
+  min-width: 30px;
   height: 30px;
+  padding: 0 10px;
   border: 1px solid var(--wm-border-2);
   border-radius: 8px;
   background: #fff;
   color: var(--wm-muted);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
   cursor: pointer;
+  white-space: nowrap;
 }
 .wm-builder-table__remove:hover {
   border-color: var(--wm-red);
